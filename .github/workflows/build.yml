@@ -28,7 +28,7 @@ jobs:
           cp docs/SVG2Print-Guide.pdf SVG2Print-Guide.pdf
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs SVG2Print-android.apk | head -3
       - uses: actions/upload-artifact@v4
-        with: { name: SVG2Print-android, path: 'SVG2Print-*.*' }
+        with: { name: SVG2Print-android, path: 'SVG2Print-*.*', retention-days: 3 }
 
   windows:
     runs-on: windows-latest
@@ -47,7 +47,7 @@ jobs:
             exit 1
           }
       - uses: actions/upload-artifact@v4
-        with: { name: SVG2Print-windows, path: 'dist/*.exe' }
+        with: { name: SVG2Print-windows, path: 'dist/*.exe', retention-days: 3 }
 
   # Publie l'APK et l'exe dans la page "Releases" (téléchargeables directement depuis le téléphone)
   release:
@@ -63,7 +63,7 @@ jobs:
         with:
           tag_name: latest
           name: SVG2Print — dernière version
-          prerelease: true
+          prerelease: false
           make_latest: false
           body: "Compilée automatiquement depuis la branche main (${{ github.sha }}). Guide d'utilisation : SVG2Print-Guide.pdf. Android : installer SVG2Print-android.apk (vectorisation, impression et surveillance des imprimantes). Windows : SVG2Print-Setup (installateur) ou SVG2Print-Portable."
           files: 'out/*'

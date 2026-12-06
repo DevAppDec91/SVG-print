@@ -42,18 +42,20 @@ jobs:
           zip -qr STL2STEP-python.zip samples
           ls -la STL2STEP-*
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: STL2STEP
           path: |
             stl2step/STL2STEP-android.apk
             stl2step/STL2STEP-python.zip
+          retention-days: 3
       - name: Publier (release stl2step)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: stl2step
           name: STL2STEP — dernière version
-          prerelease: true
+          prerelease: false
           make_latest: false
           body: |
             Compilée automatiquement depuis la branche main (${{ github.sha }}).

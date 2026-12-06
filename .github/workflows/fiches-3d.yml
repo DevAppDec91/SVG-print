@@ -43,7 +43,7 @@ jobs:
             fiches-3d/Fiches3D.html
             fiches-3d/Guides3D.html
             fiches-3d/Fiches3D-site.zip
-          retention-days: 3
+          retention-days: 1
       # Page « Releases » : téléchargement direct depuis le téléphone
       - name: Publier (release fiches-3d)
         if: github.ref == 'refs/heads/main'

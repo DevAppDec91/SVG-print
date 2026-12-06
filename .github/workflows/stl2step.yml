@@ -48,7 +48,7 @@ jobs:
           path: |
             stl2step/STL2STEP-android.apk
             stl2step/STL2STEP-python.zip
-          retention-days: 3
+          retention-days: 1
       - name: Publier (release stl2step)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2

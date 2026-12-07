@@ -9,8 +9,39 @@ on:
   workflow_dispatch:
 
 jobs:
-  android:
+  # Crée (ou met à jour) la release avant les compilations : chaque job y envoie
+  # ensuite ses fichiers directement, sans passer par le stockage des artefacts
+  # (dont le quota bloquait la publication).
+  release:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions: { contents: write }
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        run: echo "tag=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}" >> "$GITHUB_OUTPUT"
+      - name: Dernière version (branche main)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          target_commitish: ${{ github.sha }}
+          name: SVG2Print — dernière version
+          prerelease: false
+          make_latest: false
+          body: "Compilée automatiquement depuis la branche main (${{ github.sha }}). Guide d'utilisation : SVG2Print-Guide.pdf. Android : installer SVG2Print-android.apk (vectorisation, impression et surveillance des imprimantes). Windows : SVG2Print-Setup (installateur) ou SVG2Print-Portable."
+      - name: Version publiée (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { tag_name: '${{ github.ref_name }}' }
+
+  android:
+    needs: release
+    # Compile aussi quand la release est sautée (autre branche) ; n'envoie alors rien
+    if: ${{ !cancelled() && needs.release.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,11 +58,19 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk SVG2Print-android.apk
           cp docs/SVG2Print-Guide.pdf SVG2Print-Guide.pdf
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs SVG2Print-android.apk | head -3
-      - uses: actions/upload-artifact@v4
-        with: { name: SVG2Print-android, path: 'SVG2Print-*.*', retention-days: 1 }
+      - name: Envoyer dans la release
+        if: needs.release.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.release.outputs.tag }}
+          files: 'SVG2Print-*.*'
 
   windows:
+    needs: release
+    # Compile aussi quand la release est sautée (autre branche) ; n'envoie alors rien
+    if: ${{ !cancelled() && needs.release.result != 'failure' }}
     runs-on: windows-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,28 +85,9 @@ jobs:
             grep -v '^\s*$' build-win.log | tail -25 | while IFS= read -r l; do echo "::error::${l//%/%25}"; done
             exit 1
           }
-      - uses: actions/upload-artifact@v4
-        with: { name: SVG2Print-windows, path: 'dist/*.exe', retention-days: 1 }
-
-  # Publie l'APK et l'exe dans la page "Releases" (téléchargeables directement depuis le téléphone)
-  release:
-    needs: [android, windows]
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
-      - name: Dernière version (branche main)
-        if: github.ref == 'refs/heads/main'
+      - name: Envoyer dans la release
+        if: needs.release.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: SVG2Print — dernière version
-          prerelease: false
-          make_latest: false
-          body: "Compilée automatiquement depuis la branche main (${{ github.sha }}). Guide d'utilisation : SVG2Print-Guide.pdf. Android : installer SVG2Print-android.apk (vectorisation, impression et surveillance des imprimantes). Windows : SVG2Print-Setup (installateur) ou SVG2Print-Portable."
-          files: 'out/*'
-      - name: Version publiée (tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with: { files: 'out/*' }
+          tag_name: ${{ needs.release.outputs.tag }}
+          files: 'dist/*.exe'

@@ -41,7 +41,9 @@ export function initModel3D(ctx) {
 
   const printer = () => state.printer;
   const P = () => PRINTERS[printer()];
-  const canvasOn = () => st.canvas && printer() === 'cc';
+  // Impression de calibration en cours de préparation (onglet Calibration) : un seul filament, réglages du test
+  let calib = null;
+  const canvasOn = () => !calib && st.canvas && printer() === 'cc';
   const slotCount = () => (canvasOn() ? 4 : 1);
   const slotFil = (i) => materialProfile(st.slots[i].mat, printer());
   const colorOf = (tool) => st.slots[canvasOn() ? Math.min(3, tool) : 0].color;
@@ -126,7 +128,7 @@ export function initModel3D(ctx) {
     if (!viewer) return;
     viewer.setObjects(objects.map((o) => {
       const w = worldParts(o);
-      return { id: o.id, parts: o.parts.map((p, k) => ({ positions: w.parts[k], color: colorOf(p.tool) })) };
+      return { id: o.id, parts: o.parts.map((p, k) => ({ positions: w.parts[k], color: calib ? calib.color : colorOf(p.tool) })) };
     }), { overhangAngle: $('#m3Over').checked ? st.job.supportAngle : null });
     viewer.select(selected);
     // Aperçu de la jupe / bordure : contour de la 1re couche de chaque pièce
@@ -217,7 +219,7 @@ export function initModel3D(ctx) {
 
   // Nouveau plateau : on retire tout pour préparer l'impression suivante (les envois en cours continuent)
   $('#m3ClearAll').addEventListener('click', () => {
-    objects = []; selected = null;
+    objects = []; selected = null; endCalibration();
     invalidate(); renderList(); refreshView();
   });
 
@@ -225,6 +227,7 @@ export function initModel3D(ctx) {
   async function openFiles(list) {
     const files = Array.from(list || []);
     if (!files.length) return;
+    if (calib) { objects = []; endCalibration(); } // un vrai modèle remplace le test de calibration
     ensureViewer();
     const warn = $('#m3Warn');
     warn.innerHTML = '';
@@ -343,6 +346,12 @@ export function initModel3D(ctx) {
     $('#m3LevelRow').hidden = !isCC;
     const box = $('#m3Slots');
     box.innerHTML = '';
+    if (calib) {
+      // Test de calibration : filament de la fiche, réglé dans l'onglet Calibration
+      $('#m3CanvasRow').hidden = true;
+      box.innerHTML = `<div class="slot"><span class="sw" style="background:${calib.color}"></span><div>Filament du test : <b>${materialProfile(calib.matId, printer()).name}</b><small>Réglé dans l’onglet Calibration</small></div></div>`;
+      return;
+    }
     for (let i = 0; i < slotCount(); i++) {
       const row = document.createElement('div');
       row.className = 'slot';
@@ -523,8 +532,13 @@ export function initModel3D(ctx) {
     const t0 = performance.now();
     try {
       const engine = await loadEngine();
-      const slots = st.slots.slice(0, 4).map((s, i) => ({ fil: slotFil(i), color: s.color, slot: i }));
-      const prep = prepareSlice(objects, { ...st.job, printer: printer() }, slots, canvasOn());
+      const slots = calib
+        ? [{ fil: materialProfile(calib.matId, printer()), color: calib.color, slot: 0 }]
+        : st.slots.slice(0, 4).map((s, i) => ({ fil: slotFil(i), color: s.color, slot: i }));
+      const jobEff = calib
+        ? { ...st.job, support: 'none', layerHeight: 0.2, ...calib.test.job, printer: printer() }
+        : { ...st.job, printer: printer() };
+      const prep = prepareSlice(objects, jobEff, slots, canvasOn());
       prep.warnings.forEach(addWarn);
       if (viewer) viewer.setBed(P().bed, prep.primeTower);
       const thumbs = [];
@@ -533,6 +547,7 @@ export function initModel3D(ctx) {
       const res = await engine.sliceCura({ definition: prep.definition, command: prep.command, files: prep.files, onProgress: (p) => { const f = Math.max(0, Math.min(1, p > 1 ? p / 100 : p)); progress(f * 0.95); $('#m3BusyText').textContent = `Tranchage… ${Math.round(f * 100)} %`; } });
       setBusy('Finalisation…');
       const post = postProcess(res.gcode, { printerId: printer(), tools: prep.tools, metadata: res.metadata, thumbnails: thumbs, flushMultiplier: st.job.flushMultiplier });
+      if (calib) post.gcode = calib.test.transform(post.gcode); // températures, débits… du test, couche par couche
       const pv = parsePreview(post.gcode);
       sliced = { gcode: post.gcode, stats: post.stats, tools: prep.tools, preview: pv, printer: printer() };
       const s = post.stats;
@@ -589,6 +604,7 @@ export function initModel3D(ctx) {
   $$('[data-m3view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.m3view)));
   $('#m3Slice').addEventListener('click', doSlice);
   const fileName = () => {
+    if (calib) return `calibration_${calib.test.id}_${(calib.name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 24)}_${printer().toUpperCase()}.gcode`;
     const base = (objects[0]?.name || 'modele').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || 'modele';
     const mat = sliced ? [...new Set(sliced.tools.map((t) => t.fil.type))].join('-') : '';
     return `${base}${objects.length > 1 ? `_x${objects.length}` : ''}_${mat}_${printer().toUpperCase()}.gcode`;
@@ -630,11 +646,42 @@ export function initModel3D(ctx) {
   });
   syncFromCanvas();
 
+  // ---------- Impressions de calibration ----------
+  function endCalibration() {
+    if (!calib) return;
+    calib = null;
+    $('#m3Calib').hidden = true;
+    renderSlots();
+  }
+  $('#m3Calib').addEventListener('click', (e) => {
+    if (e.target.closest('[data-calib-end]')) { objects = []; selected = null; endCalibration(); invalidate(); renderList(); refreshView(); }
+    if (e.target.closest('[data-calib-back]') && ctx.showTab) ctx.showTab('calib');
+  });
+  /** Charge un test (onglet Calibration) : objets placés, filament de la fiche, réglages et modifications du test. */
+  function loadCalibration({ test, matId, name, color, values }) {
+    ensureViewer();
+    objects = test.objects.map((m) => {
+      const o = makeObject({ name: m.name, parts: [{ name: m.name, positions: m.positions }] });
+      o.name = m.name; o.x = m.x; o.y = m.y; clampOnBed(o);
+      return o;
+    });
+    selected = null;
+    calib = { test, matId, name, color: color || '#cccccc', values };
+    const p = materialProfile(matId, printer());
+    $('#m3Calib').hidden = false;
+    $('#m3Calib').innerHTML = `<b>Test de calibration : ${test.label}</b><br>Filament : ${p.name}. ${test.intro || ''}
+      <div class="row"><button type="button" class="ghost small" data-calib-back>Retour à la calibration</button><button type="button" class="ghost small" data-calib-end>Quitter le test</button></div>`;
+    invalidate(); renderList(); refreshView(); renderSlots();
+    log(`Test de calibration « ${test.label} » prêt : tranchez puis envoyez. Le résultat se saisit ensuite dans l’onglet Calibration.`, 'ok');
+  }
+
   // ---------- API pour l'application ----------
   fillJob();
   renderSlots();
   return {
     show() { if (ensureViewer()) viewer.resize(); refreshView(); },
+    loadCalibration,
+    inCalibration: () => !!calib,
     onFilamentsChange() { renderSlots(); invalidate(); },
     // Avant d'ouvrir la surveillance : on garde le G-code (pour un nouvel envoi) mais on libère l'aperçu des couches
     releaseMemory() {

@@ -69,12 +69,14 @@ export const SPEEDS = { hs: 'Haute vitesse (HS)', std: 'Standard (50 mm/s)', cus
 export function familyOf(matId) {
   const id = String(matId || '');
   if (id.startsWith('cust:')) return familyOf(CUSTOM.get(id)?.base || 'petg_hs');
+  if (id.startsWith('cal:')) return familyOf(CAL.get(id)?.base || 'petg_hs');
   const cm = /^([a-z]+)_custom:/.exec(id);
   if (cm && FAMILIES[cm[1]]) return cm[1];
   return Object.keys(FAMILIES).find((f) => FAMILIES[f].hs === id || FAMILIES[f].std === id) || 'petg';
 }
 export function speedOf(matId) {
   const id = String(matId || '');
+  if (id.startsWith('cal:')) return speedOf(CAL.get(id)?.base || 'petg_hs');
   if (/_custom:/.test(id)) return 'custom';
   const f = FAMILIES[familyOf(id)];
   return f.hs === id ? 'hs' : 'std';
@@ -97,6 +99,7 @@ export function matFromTrayType(type, keepSpeed = 'hs') {
 // Réglages filament complets (forme attendue par le trancheur SVG et le trancheur 3D)
 export function materialProfile(matId, printerId, retractDefaults) {
   const id = String(matId || '');
+  if (id.startsWith('cal:')) return calibratedProfile(id, printerId, retractDefaults);
   if (id.startsWith('cust:')) return customProfile(id, printerId, retractDefaults);
   const cm = /^([a-z]+)_custom:(\d+(?:\.\d+)?)$/.exec(id);
   if (cm) return speedProfile(cm[1], +cm[2], printerId, retractDefaults);
@@ -243,9 +246,56 @@ function customProfile(id, printerId, retractDefaults) {
   return { ...p, material: id, name: c.name || p.name, custom: true };
 }
 
+// ---------------- Filaments calibrés (onglet Calibration) ----------------
+// { id: 'cal:…', name, brand, color, base: identifiant de filament, machine: { model, ip, name },
+//   params: { nozzle, bed, flowPct, pressureAdvance, retractLength, retractSpeed, maxVolumetric } }
+// Un réglage vide garde la valeur par défaut du filament de base ; un réglage calibré la remplace.
+const CAL = new Map();
+export function setCalibrations(list) {
+  CAL.clear();
+  for (const c of list || []) if (c && c.id) CAL.set(c.id, c);
+}
+export const calibrations = () => [...CAL.values()];
+export const getCalibration = (id) => CAL.get(id) || null;
+export const CALIB_FIELDS = [
+  ['nozzle', 'Température buse', '°C'],
+  ['bed', 'Température plateau', '°C'],
+  ['flowPct', 'Débit (multiplicateur)', '%'],
+  ['pressureAdvance', 'Avance de pression', 's'],
+  ['retractLength', 'Rétraction, longueur', 'mm'],
+  ['retractSpeed', 'Rétraction, vitesse', 'mm/s'],
+  ['maxVolumetric', 'Débit volumique max', 'mm³/s'],
+];
+const isNum = (v) => v !== '' && v != null && Number.isFinite(+v);
+
+function calibratedProfile(id, printerId, retractDefaults) {
+  const c = CAL.get(id);
+  if (!c) return baseProfile('petg_hs', printerId, retractDefaults);
+  const b = materialProfile(c.base && !String(c.base).startsWith('cal:') ? c.base : 'pla_hs', printerId, retractDefaults);
+  const k = c.params || {};
+  const p = { ...b };
+  const done = [];
+  if (isNum(k.nozzle)) { p.nozzle = +k.nozzle; p.nozzleFirst = +k.nozzle + ((b.nozzleFirst ?? b.nozzle) - b.nozzle); p.tempHigh = Math.max(b.tempHigh || 0, p.nozzle); done.push('nozzle'); }
+  if (isNum(k.bed)) { p.bed = +k.bed; p.bedFirst = +k.bed + ((b.bedFirst ?? b.bed) - b.bed); done.push('bed'); }
+  if (isNum(k.flowPct)) { p.flow = +k.flowPct / 100; done.push('flowPct'); }
+  if (isNum(k.pressureAdvance)) { p.pressureAdvance = +k.pressureAdvance; done.push('pressureAdvance'); }
+  if (isNum(k.retractLength)) { p.retractLength = +k.retractLength; done.push('retractLength'); }
+  if (isNum(k.retractSpeed)) { p.retractSpeed = +k.retractSpeed; done.push('retractSpeed'); }
+  if (isNum(k.maxVolumetric)) { p.maxVolumetric = +k.maxVolumetric; done.push('maxVolumetric'); }
+  return {
+    ...p, material: id, name: c.name || b.name, calibrated: done.length > 0, calibratedFields: done,
+    calibMachine: c.machine || null, calibMismatch: !!(c.machine && c.machine.model && c.machine.model !== printerId),
+  };
+}
+
 // Informations d'affichage (libellé, remarques, compatibilité CANVAS) pour tout identifiant de filament
 export function materialInfo(matId) {
   const id = String(matId || '');
+  if (id.startsWith('cal:')) {
+    const c = CAL.get(id);
+    const i = materialInfo(c?.base || 'petg_hs');
+    return { ...i, label: c ? c.name : 'Filament calibré supprimé', custom: true, calibrated: true };
+  }
   if (id.startsWith('cust:')) {
     const c = CUSTOM.get(id);
     const b = MATERIALS[c?.base] || MATERIALS.petg_hs;

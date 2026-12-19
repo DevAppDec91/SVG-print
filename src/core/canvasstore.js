@@ -81,7 +81,7 @@ export function applyRead(ip, read) {
 
 const fam = (typeOrMat) => {
   const s = String(typeOrMat || '');
-  if (/_|cust:/.test(s)) return materialProfile(s, 'cc').type; // identifiant de matière de l'appli
+  if (/_|cust:|cal:/.test(s)) return materialProfile(s, 'cc').type; // identifiant de matière de l'appli
   return /TPU/i.test(s) ? 'TPU' : /PA|NYLON/i.test(s) ? 'PA' : /PETG|PET/i.test(s) ? 'PETG' : /PLA/i.test(s) ? 'PLA' : s.toUpperCase();
 };
 const near = (a, b) => {

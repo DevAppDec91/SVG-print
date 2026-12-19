@@ -428,6 +428,36 @@ ${fig('filaments', 'Onglet Filaments, mode rapide : la vitesse choisie donne le 
 ${tip('En mode expert, une vitesse dont le débit dépasse le « débit volumique max » est réduite au tranchage : augmentez ce débit seulement si le filament le supporte (souvent indiqué « jusqu’à N mm³/s » ou par une vitesse max sur la bobine).')}`,
   },
   {
+    id: 'calib', title: 'Calibration des filaments', parent: null,
+    keywords: ['calibration', 'test', 'tour de température', 'débit', 'flow', 'avance de pression', 'pressure advance', 'rétraction', 'débit volumique', 'bibliothèque', 'filament calibré', 'machine'],
+    html: `
+<p>L'onglet <b>Calibration</b> règle un filament précis (marque, couleur) sur une machine précise, avec des impressions de test comme dans Creality Print ou OrcaSlicer. Les résultats sont gardés dans une <b>bibliothèque</b> et repris au tranchage.</p>
+<h4>La fiche d'un filament</h4>
+<ul>
+<li><b>Nom, marque, couleur</b> du filament, et la <b>machine</b> : une imprimante de « Mes imprimantes » ou un modèle (toutes les Centauri, toutes les K1).</li>
+<li><b>Filament de base</b> : ses réglages servent par défaut (PLA HS, PETG, TPU, nylon, vitesse, ou un de « Mes filaments »).</li>
+<li><b>Réglages calibrés</b> : température de buse et de plateau, débit, avance de pression, rétraction (longueur, vitesse), débit volumique max. Une case vide garde la valeur par défaut, affichée en gris. Les tests remplissent ces cases ; on peut aussi les saisir.</li>
+</ul>
+<h4>Les impressions de test</h4>
+<table>
+<tr><th>Test</th><th>Ce qui est imprimé</th><th>Résultat</th></tr>
+<tr><td>Température</td><td>Tour à étages, du plus chaud (en bas) au plus froid, 5 °C d'écart.</td><td>L'étage le plus net.</td></tr>
+<tr><td>Débit</td><td>9 carrés côte à côte, débit croissant de gauche (repère) à droite.</td><td>Le carré au dessus le plus lisse et plein.</td></tr>
+<tr><td>Avance de pression</td><td>Tour creuse imprimée vite, avance croissante avec la hauteur.</td><td>Hauteur (mm) des angles les plus nets.</td></tr>
+<tr><td>Rétraction</td><td>Deux piliers, rétraction plus longue à chaque étage.</td><td>Le premier étage sans fils.</td></tr>
+<tr><td>Débit volumique max</td><td>Vase à paroi unique de plus en plus rapide.</td><td>Hauteur (mm) où la paroi se dégrade ; 5 % de marge sont retirés.</td></tr>
+</table>
+<p>Ordre conseillé : température, débit, avance de pression, rétraction, débit max. Chaque test utilise les réglages déjà calibrés.</p>
+<ol>
+<li>Choisissez la fiche, puis un test ; ajustez si besoin la plage testée.</li>
+<li><b>Préparer l'impression du test</b> ouvre le test dans Modèle 3D, sur la machine de la fiche. Tranchez et envoyez comme d'habitude ; « Quitter le test » revient au plateau normal.</li>
+<li>Après l'impression, revenez dans Calibration : <b>Résultat du test</b> propose les étages ou carrés avec leur valeur, ou calcule la valeur à partir de la hauteur mesurée. <b>Enregistrer</b> met la fiche à jour et l'ajoute à l'historique.</li>
+</ol>
+<h4>Au tranchage</h4>
+<p>Dans le choix du filament (Relief SVG, Modèle 3D, CANVAS), la rubrique <b>Filaments calibrés</b> liste les fiches, celles de la machine choisie d'abord. Un filament calibré applique ses réglages calibrés, et les valeurs par défaut pour le reste. Une fiche calibrée pour une autre machine est signalée.</p>
+${tip('Le test de débit et le test de débit max utilisent M221 et la vitesse des traits, l’avance de pression SET_PRESSURE_ADVANCE : commandes Klipper acceptées par la Centauri Carbon et la K1.')}`,
+  },
+  {
     id: 'canvas', title: 'Mes CANVAS : bobines et secours', parent: 'fil',
     keywords: ['CANVAS', 'bobine', 'plateau', 'couleur', 'retirer', 'supprimer', 'modifier', 'secours', 'fin de filament', 'recharge automatique', 'auto refill', 'deux CANVAS'],
     html: `
@@ -640,7 +670,7 @@ for (const t of TOPICS) t.html = t.html.replace(/@@([a-z0-9-]+)@@/g, (_, id) => 
 
 // Aide contextuelle : identifiant d'étape → sujet
 export const CONTEXT = {
-  vector: 'vec', print: 'svg', model: 'm3', filaments: 'fil',
+  vector: 'vec', print: 'svg', model: 'm3', filaments: 'fil', calib: 'calib',
   'svg-1': 'svg-file', 'svg-2': 'first-connect', 'svg-3': 'svg-pattern', 'svg-4': 'svg-filament', 'svg-5': 'svg-slice',
   'm3-1': 'm3-open', 'm3-2': 'm3-orient', 'm3-3': 'm3-canvas', 'm3-4': 'm3-quality', 'm3-5': 'm3-slice',
 };

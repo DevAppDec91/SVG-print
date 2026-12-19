@@ -16,6 +16,7 @@
     <button role="tab" data-tab="print" class="on">Relief SVG</button>
     <button role="tab" data-tab="model">Modèle 3D</button>
     <button role="tab" data-tab="filaments">Filaments</button>
+    <button role="tab" data-tab="calib">Calibration</button>
     <button role="tab" data-tab="monitor" id="monitorTab" hidden>Surveiller</button>
     <button role="tab" data-tab="cameras" id="camerasTab" hidden>Caméras</button>
     <button role="tab" data-tab="help" title="Aide (F1)">Aide</button>
@@ -95,6 +96,53 @@
   </div>
 </section>
 
+<section class="fil-view calib-view" id="calibView" hidden>
+  <aside class="fil-side">
+    <div class="row" style="margin:0 0 10px">
+      <button class="primary" id="calNew">+ Nouveau filament à calibrer</button>
+    </div>
+    <ul class="fil-list" id="calList"></ul>
+    <p class="hint">Chaque fiche associe un filament (marque, couleur, matière de base) à une machine. Ses réglages calibrés sont repris au tranchage quand vous la choisissez dans « Filament » (rubrique <b>Filaments calibrés</b>) ; un réglage non calibré garde la valeur par défaut.</p>
+  </aside>
+  <div class="fil-main">
+    <p class="hint" id="calNone">Créez une fiche pour un filament, choisissez la machine, puis lancez les impressions de test une à une. Ordre conseillé : température → débit → avance de pression → rétraction → débit volumique max.</p>
+    <div id="calEditor" hidden>
+      <section class="step">
+        <h2><span class="n">1</span>Filament et machine <button type="button" class="qhelp" data-help-topic="calib" title="Aide">?</button></h2>
+        <div class="grid2">
+          <label class="field">Nom<input type="text" id="calName" maxlength="40" autocomplete="off" placeholder="ex. eSUN PLA+ noir"></label>
+          <label class="field">Marque<input type="text" id="calBrand" maxlength="30" autocomplete="off"></label>
+          <label class="field">Couleur<input type="color" id="calColor"></label>
+          <label class="field">Machine<select id="calMachine"></select></label>
+        </div>
+        <div class="field">Filament de base (réglages par défaut)<div id="calBase"></div></div>
+      </section>
+      <section class="step">
+        <h2><span class="n">2</span>Réglages calibrés</h2>
+        <p class="hint">Vide = valeur par défaut du filament de base (indiquée en gris). Les tests remplissent ces cases ; vous pouvez aussi les saisir.</p>
+        <div class="grid2" id="calParams"></div>
+      </section>
+      <section class="step">
+        <h2><span class="n">3</span>Impressions de test</h2>
+        <div class="cal-tests" id="calTests"></div>
+        <div class="cal-run" id="calRun" hidden></div>
+      </section>
+      <section class="step" id="calResultBox" hidden>
+        <h2><span class="n">4</span>Résultat du test</h2>
+        <div id="calResult"></div>
+      </section>
+      <section class="step">
+        <h2><span class="n">5</span>Historique et notes</h2>
+        <ul class="cal-hist" id="calHist"></ul>
+        <label class="field">Notes<textarea id="calNotes" rows="3" placeholder="Séchage, plateau utilisé, remarques…"></textarea></label>
+        <div class="row">
+          <button class="ghost" id="calDup">Dupliquer</button>
+          <button class="ghost" id="calDel">Supprimer</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
 <section class="help-view" id="helpView" hidden>
   <div class="htool">
     <button id="hNav" title="Afficher / masquer le volet">☰<span> Volet</span></button>
@@ -159,6 +207,7 @@
   </section>
 
   <aside class="controls">
+    <div class="m3-calib" id="m3Calib" hidden></div>
     <section class="step">
       <h2><span class="n">1</span>Fichiers 3D</h2>
       <input type="file" id="m3File" multiple hidden>

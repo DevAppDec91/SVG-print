@@ -353,3 +353,21 @@ button:disabled { opacity: .45; cursor: default; }
 .cv-backup { margin-top: 10px; }
 .cv-ar .ok { color: var(--ok); } .cv-ar .warn { color: var(--warn); }
 .slot.removed { opacity: .55; }
+
+/* Calibration */
+.cal-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.cal-test { border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: left; background: var(--paper, #fff); cursor: pointer; font: inherit; color: inherit; }
+.cal-test b { display: block; }
+.cal-test small { color: var(--ink-2); display: block; margin-top: 2px; }
+.cal-test.done { border-color: var(--ok); }
+.cal-test.on { outline: 2px solid var(--fil); }
+.cal-run { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.cal-bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 8px 0; }
+.cal-bands label { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.cal-hist { list-style: none; padding: 0; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.cal-hist li { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.cal-param small { color: var(--ink-2); }
+.cal-param.set input { border-color: var(--ok); }
+.m3-calib { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--fil); border-radius: 10px; background: color-mix(in srgb, var(--fil) 8%, transparent); font-size: 13px; }
+.m3-calib .row { margin-top: 8px; gap: 8px; }
+#calColor { width: 90px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--alu); }

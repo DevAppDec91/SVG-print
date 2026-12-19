@@ -109,6 +109,7 @@ export function buildCura(job, tools, meshes, extra) {
     bridge_settings_enabled: true,
     meshfix_union_all: true, meshfix_union_all_remove_holes: false,
     small_feature_speed_factor: 50,
+    ...(job.curaExtra || {}), // impressions de calibration : réglages imposés par le test
   };
 
   const perTool = tools.map((t, i) => {
@@ -147,6 +148,7 @@ export function buildCura(job, tools, meshes, extra) {
       skirt_brim_speed: cap(S.firstLayer ?? sp.firstLayer, f, h0, w0),
       machine_extruder_start_code: '', machine_extruder_end_code: '',
       machine_nozzle_offset_x: 0, machine_nozzle_offset_y: 0,
+      ...(job.curaExtraTool || {}),
     };
   });
 

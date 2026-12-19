@@ -3,6 +3,7 @@
 // avec le débit calculé pour la vitesse choisie.
 import {
   FAMILIES, SPEEDS, familyOf, speedOf, customSpeedOf, matIdOf, materialProfile, customFilaments, flowForSpeed, getCustomFilament,
+  calibrations, getCalibration, CALIB_FIELDS,
 } from './materials.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -43,6 +44,13 @@ export function materialPicker(box, opts) {
     groups.push(`<optgroup label="Matières">${base}</optgroup>`);
     const mine = customFilaments().filter((c) => !(opts.exclude || []).includes(familyOf(c.base)));
     if (mine.length) groups.push(`<optgroup label="Mes filaments">${mine.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`);
+    // Filaments calibrés (onglet Calibration) : ceux de ce modèle d'imprimante d'abord
+    const pr = opts.printer();
+    const cals = calibrations().filter((c) => !(opts.exclude || []).includes(familyOf(c.base)))
+      .sort((a, b) => ((a.machine?.model === pr) ? 0 : 1) - ((b.machine?.model === pr) ? 0 : 1) || String(a.name).localeCompare(String(b.name)));
+    if (cals.length && !opts.noCalib) {
+      groups.push(`<optgroup label="Filaments calibrés">${cals.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.machine?.name ? ` · ${esc(c.machine.name)}` : ''}${c.machine?.model && c.machine.model !== pr ? ' (autre machine)' : ''}</option>`).join('')}</optgroup>`);
+    }
     fam.innerHTML = groups.join('');
     spd.innerHTML = Object.entries(opts.compact ? { hs: 'HS rapide', std: 'Standard', custom: 'Perso…' } : SPEEDS)
       .map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
@@ -51,7 +59,9 @@ export function materialPicker(box, opts) {
   function render() {
     // Filament personnalisé supprimé entre-temps : retour au PETG HS
     if (value.startsWith('cust:') && !getCustomFilament(value)) value = 'petg_hs';
-    const isCustomFil = value.startsWith('cust:');
+    if (value.startsWith('cal:') && !getCalibration(value)) value = 'petg_hs';
+    const isCalib = value.startsWith('cal:');
+    const isCustomFil = value.startsWith('cust:') || isCalib;
     fam.value = isCustomFil ? value : familyOf(value);
     if (!fam.value) fam.value = familyOf(value);
     const sp = isCustomFil ? 'hs' : speedOf(value);
@@ -64,7 +74,13 @@ export function materialPicker(box, opts) {
     num.hidden = unit.hidden = !showNum;
     if (showNum) num.value = String(customSpeedOf(value));
     const p = materialProfile(value, opts.printer());
-    if (isCustomFil) {
+    if (isCalib) {
+      const c = getCalibration(value);
+      const lab = Object.fromEntries(CALIB_FIELDS.map(([k, l, u]) => [k, [l, u]]));
+      const done = (p.calibratedFields || []).map((k) => `${lab[k][0].toLowerCase()} ${String(c.params[k]).replace('.', ',')}${lab[k][1] ? ` ${lab[k][1]}` : ''}`);
+      info.innerHTML = `${esc(p.name)} · ${done.length ? `calibré : ${esc(done.join(', '))}` : 'pas encore calibré : réglages par défaut'}`
+        + (p.calibMismatch ? ` · <span class="warn">calibré pour ${esc(c.machine.name || c.machine.model)}, pas pour cette imprimante</span>` : '');
+    } else if (isCustomFil) {
       info.textContent = `${p.name} · buse ${p.nozzle} °C · plateau ${p.bed} °C · ${p.speeds ? 'réglages experts' : `${p.speedCap} mm/s`}`;
     } else if (sp === 'custom') {
       info.innerHTML = `Débit nécessaire <b>${fr(p.flowNeeded)} mm³/s</b> (max du filament ${fr(p.flowMax)}) · buse ${p.nozzle} °C`
@@ -78,7 +94,7 @@ export function materialPicker(box, opts) {
 
   const emit = (id) => { value = id; render(); opts.onChange && opts.onChange(id); };
   fam.addEventListener('change', () => {
-    if (fam.value.startsWith('cust:')) return emit(fam.value);
+    if (fam.value.startsWith('cust:') || fam.value.startsWith('cal:')) return emit(fam.value);
     const sp = spd.value === 'custom' ? 'custom' : spd.value;
     const F = FAMILIES[fam.value];
     emit(matIdOf(fam.value, sp === 'hs' && !F.hs ? 'std' : sp, customSpeedOf(value) || 80));

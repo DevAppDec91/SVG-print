@@ -5,6 +5,8 @@ import { PRINTERS, defaultFilament, defaultPrint } from './core/profiles.js';
 import { sendToPrinter, testPrinter, ccCanvas, canvasSlotMap } from './net/printers.js';
 import { createSendQueue } from './core/sendjobs.js';
 import { initCanvasUI } from './core/canvas-ui.js';
+import { initCalibUI } from './core/calib-ui.js';
+import { buildTest } from './core/calibration.js';
 import { canvasOf, backupsFor, applyRead } from './core/canvasstore.js';
 import { MATERIALS, MATERIAL_IDS, materialProfile, materialInfo, flushVolume } from './core/materials.js';
 import { materialPicker } from './core/matpicker.js';
@@ -648,7 +650,7 @@ function setPrinter(p) {
   state.printer = p; save(); fillForm(); rebuild();
   if (m3) m3.onPrinterChange();
 }
-m3 = initModel3D({ state, save, saveText, sendToPrinter, testPrinter, ccCanvas, canvasSlotMap, setPrinter, armPowerOffAfterStart, noteSentJob, checkFree, queueSend, canvasOpts });
+m3 = initModel3D({ state, save, saveText, sendToPrinter, testPrinter, ccCanvas, canvasSlotMap, setPrinter, armPowerOffAfterStart, noteSentJob, checkFree, queueSend, canvasOpts, showTab: (t) => showTab(t) });
 globalThis.__m3 = m3;
 // Bibliothèque de filaments : un changement met à jour les choix des autres onglets
 const filUi = initFilaments({
@@ -658,7 +660,7 @@ const filUi = initFilaments({
     if (m3) m3.onFilamentsChange();
     for (const k of ['cc', 'k1']) {
       const id = state.fil[k].material;
-      if (String(id).startsWith('cust:')) state.fil[k] = defaultFilament(k, id);
+      if (/^(cust|cal):/.test(String(id))) state.fil[k] = defaultFilament(k, id);
     }
     save(); invalidate();
   },
@@ -680,6 +682,20 @@ const canvasUi = initCanvasUI({
   },
 });
 $('[data-help-topic="canvas"]').addEventListener('click', () => help.openTopic('canvas'));
+// Onglet Calibration : impressions de test ouvertes dans Modèle 3D, résultats dans la fiche du filament
+const calibUi = initCalibUI({
+  printers: () => myPrinters.entries(),
+  currentPrinter: () => state.printer,
+  prepare: (entry, testId, values) => {
+    const model = entry.machine?.model || state.printer;
+    if (entry.machine?.ip) { state.net[model].host = entry.machine.ip; save(); }
+    setPrinter(model);
+    const test = buildTest(testId, values, model, PRINTERS[model].bed, entry.id);
+    showTab('model');
+    m3.loadCalibration({ test, matId: entry.id, name: entry.name, color: entry.color, values });
+  },
+});
+$('[data-help-topic="calib"]').addEventListener('click', () => help.openTopic('calib'));
 
 // ---------------- Onglets : Vectoriser / Imprimer / Surveiller ----------------
 const TAB_STORE = 'svg2print.tab';
@@ -692,6 +708,8 @@ function showTab(t) {
   $('#modelView').hidden = t !== 'model';
   $('#helpView').hidden = t !== 'help';
   $('#filView').hidden = t !== 'filaments';
+  $('#calibView').hidden = t !== 'calib';
+  if (t === 'calib') calibUi.show();
   if (t === 'filaments') { filUi.show(); canvasUi.render(); }
   if (t === 'model') m3.show();
   if (t === 'help') help.show();
@@ -742,4 +760,4 @@ fillForm();
 draw();
 let startTab = 'print';
 try { startTab = localStorage.getItem(TAB_STORE) || 'print'; } catch {}
-showTab(['vector', 'model', 'help', 'filaments'].includes(startTab) ? startTab : 'print');
+showTab(['vector', 'model', 'help', 'filaments', 'calib'].includes(startTab) ? startTab : 'print');

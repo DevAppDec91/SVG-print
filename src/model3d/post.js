@@ -3,6 +3,7 @@
 // - changements de filament CANVAS (M6211) pour la Centauri Carbon, numéros d'emplacement réels ;
 // - suppression des commandes inutiles ou inconnues de Klipper (M105, M205, préchauffes « M104 Tn »).
 import { PRINTERS } from '../core/profiles.js';
+import { griffinHeader } from '../core/catalog.js';
 import { fmtTime } from '../core/gcode.js';
 import { canvasChangeBlock, flushVolume } from '../core/materials.js';
 
@@ -17,7 +18,7 @@ export function postProcess(raw, ctx) {
   const P = PRINTERS[ctx.printerId];
   const tools = ctx.tools;
   const multi = tools.length > 1;
-  const filArea = Math.PI * 0.875 * 0.875;
+  const filArea = Math.PI * ((P.filament || 1.75) / 2) ** 2;
   const lines = raw.split('\n');
   const i0 = lines.findIndex((l) => l.trim() === START_MARK);
   if (i0 < 0) throw new Error('G-code inattendu (marqueur de début absent).');
@@ -158,7 +159,8 @@ export function postProcess(raw, ctx) {
   tail.push(`; total filament used [g] = ${totalG.toFixed(2)}`);
   tail.push(`; estimated printing time (normal mode) = ${fmtTime(time)}`);
   tail.push('; CONFIG_BLOCK_START');
-  tail.push(`; printer_model = ${P.name}`);
+  // Nom du modèle lu par les écrans Elegoo/Creality ; omis ailleurs (Prusa/Bambu comparent le modèle et bloqueraient le lancement)
+  if (P.proto === 'sdcp' || P.proto === 'creality') tail.push(`; printer_model = ${P.name}`);
   tail.push(`; filament_type = ${tools.map((t) => t.fil.type).join(';')}`);
   tail.push(`; filament_settings_id = ${tools.map((t) => `"${t.fil.name}"`).join(';')}`);
   tail.push(`; filament_colour = ${tools.map((t) => (t.color || '#FFFFFF').toUpperCase()).join(';')}`);
@@ -184,7 +186,12 @@ export function postProcess(raw, ctx) {
     const frac = curaTotal ? Math.min(1, done / curaTotal) : 0;
     return String(Math.max(0, Math.round((time * (1 - frac)) / 60)));
   });
-  const gcode = (head.join('\n') + '\n' + bodyT + '\n' + tail.join('\n') + '\n').split(LAYERS_MARK).join(String(layers));
+  // UltiMaker (Griffin) : l'en-tête écrit par CuraEngine doit rester en tout début de fichier
+  const gh = P.flavor === 'griffin' ? griffinHeader({
+    machine: P.name, timeSec: time, filament: P.filament, bed: tools[0].fil.bedFirst ?? tools[0].fil.bed,
+    tools: tools.map((t, k) => ({ nozzle: t.fil.nozzleFirst ?? t.fil.nozzle, mm: lenMM[k] })), bounds: { minX, maxX, minY, maxY, maxZ },
+  }) : '';
+  const gcode = (gh + head.join('\n') + '\n' + bodyT + '\n' + tail.join('\n') + '\n').split(LAYERS_MARK).join(String(layers));
   return {
     gcode,
     stats: {
@@ -197,6 +204,7 @@ export function postProcess(raw, ctx) {
 }
 
 const flushLength = (vol) => vol / (Math.PI * 0.875 * 0.875);
+
 
 /**
  * Lecture du G-code pour l'aperçu : segments d'extrusion par couche.

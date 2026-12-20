@@ -62,7 +62,7 @@ export async function http(req) {
     const t = setTimeout(() => ctl.abort(), timeoutMs);
     doCancel = () => ctl.abort();
     pending = fetch(req.url, { method, headers, body: bytes, signal: ctl.signal })
-      .then(async (r) => ({ status: r.status, text: await r.text() }))
+      .then(async (r) => ({ status: r.status, text: await r.text(), headers: Object.fromEntries([...r.headers.entries()].map(([k, v]) => [k.toLowerCase(), v])) }))
       .finally(() => clearTimeout(t));
   }
   if (!signal) return pending;

@@ -1,5 +1,6 @@
 // Génération du G-code (Klipper, extrusion relative) pour K1 et Centauri Carbon.
 import { PRINTERS } from './profiles.js';
+import { griffinHeader } from './catalog.js';
 import { buildLayers, layerToolpaths } from './slicer.js';
 import { canvasChangeBlock } from './materials.js';
 
@@ -22,19 +23,20 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
   const P = PRINTERS[printerId];
   const { layers } = buildLayers(pattern, print);
   // CANVAS (Centauri Carbon) : plaque et motif dans deux filaments différents
-  const cv = opts.canvas && printerId === 'cc' && opts.canvas.reliefFil ? opts.canvas : null;
+  const cv = opts.canvas && PRINTERS[printerId].canvas && opts.canvas.reliefFil ? opts.canvas : null;
   const firstKind = layers.length ? layers[0].kind : 'plate';
   const startsWithRelief = firstKind === 'relief';
   const toolPlate = cv ? cv.plateTool : 0, toolRelief = cv ? cv.reliefTool : 0;
   const multi = !!cv && toolPlate !== toolRelief && !startsWithRelief && layers.some((l) => l.kind === 'relief');
   let fil = cv && startsWithRelief ? cv.reliefFil : fil0;
   const usedE = {};
-  const filArea = Math.PI * (fil.diameter / 2) ** 2;
+  const filArea = Math.PI * ((P.filament || fil.diameter) / 2) ** 2;
   const body = [];
   const preview = [];
   let e = 0, totalE = 0, time = 0;
   let pos = [0, 0], z = 0;
   let lostIslands = 0;
+  const ext = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   const travelSpeed = (fil0.speeds && fil0.speeds.travel) || print.travel;
   const travelF = travelSpeed * 60;
 
@@ -62,6 +64,7 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
     const area = (print.lineWidth - h) * h + (Math.PI * h * h) / 4;
     const de = (d * area * fil.flow) / filArea;
     emit(`G1 X${f3(x)} Y${f3(y)} E${f5(de)}`);
+    if (x < ext.minX) ext.minX = x; if (x > ext.maxX) ext.maxX = x; if (y < ext.minY) ext.minY = y; if (y > ext.maxY) ext.maxY = y;
     totalE += de;
     usedE[curTool] = (usedE[curTool] || 0) + de;
     time += d / speed;
@@ -150,6 +153,11 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
   };
 
   const head = [];
+  // UltiMaker : en-tête Griffin en tout début de fichier
+  if (P.flavor === 'griffin') {
+    const bx = { ...ext, maxZ };
+    head.push(griffinHeader({ machine: P.name, timeSec: time, filament: P.filament, bed: fs.bedFirst ?? fs.bed, tools: [{ nozzle: fs.nozzleFirst ?? fs.nozzle, mm: lenMM }], bounds: bx }).trimEnd());
+  }
   head.push('; HEADER_BLOCK_START');
   // Le micrologiciel de la Centauri ne lit l'en-tête (durée, nombre de couches, vignette) que s'il
   // reconnaît un trancheur dans les 30 premières lignes : on reprend le format ElegooSlicer/OrcaSlicer.
@@ -194,7 +202,8 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
   tail.push(`; filament used [g] = ${grams.toFixed(2)}`);
   tail.push(`; estimated printing time (normal mode) = ${fmtTime(time)}`);
   tail.push('; CONFIG_BLOCK_START');
-  tail.push(`; printer_model = ${P.name}`);
+  // Nom du modèle lu par les écrans Elegoo/Creality ; omis ailleurs (Prusa/Bambu comparent le modèle et bloqueraient le lancement)
+  if (P.proto === 'sdcp' || P.proto === 'creality') tail.push(`; printer_model = ${P.name}`);
   const fils = multi ? [[toolPlate, fil0], [toolRelief, cv.reliefFil]] : [[cv ? curTool : 0, fs]];
   tail.push(`; filament_type = ${fils.map(([, f]) => f.type || 'PETG').join(';')}`);
   tail.push(`; filament_settings_id = ${fils.map(([, f]) => `"${f.name}"`).join(';')}`);

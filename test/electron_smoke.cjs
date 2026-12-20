@@ -24,7 +24,7 @@ app.whenReady().then(async () => {
     const dt = new DataTransfer(); dt.items.add(f);
     const inp = document.querySelector('#fileInput'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
     await new Promise(r => setTimeout(r, 500));
-    document.querySelector('#printerSeg button[data-printer="k1"]').click();
+    (() => { const s = document.querySelector('#printerSeg'); s.value = 'k1'; s.dispatchEvent(new Event('change', { bubbles: true })); })();
     const host = document.querySelector('[data-k="host"]'); host.value = '127.0.0.1'; host.dispatchEvent(new Event('change', {bubbles:true}));
     const port = document.querySelector('[data-k="port"]'); port.value = '17126'; port.dispatchEvent(new Event('change', {bubbles:true}));
     document.querySelector('#sliceBtn').click();

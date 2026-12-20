@@ -92,8 +92,7 @@ fun CamerasScreen(onBack: () -> Unit, onSetup: () -> Unit) {
             Column(Modifier.fillMaxSize().padding(pad).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Aucune caméra configurée.", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Ajoutez jusqu'à 2 caméras Tapo (C210…). Il faut d'abord créer un « compte de la caméra » dans l'appli Tapo : " +
-                        "caméra › Paramètres › Paramètres avancés › Compte de la caméra.",
+                    "Ajoutez jusqu'à 4 caméras : Tapo (C210…), toute caméra RTSP/ONVIF, un flux MJPEG, ou la caméra d'une Bambu Lab.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(onClick = onSetup) { Text("Configurer les caméras") }
@@ -106,7 +105,7 @@ fun CamerasScreen(onBack: () -> Unit, onSetup: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             shown.forEach { (i, cam) ->
-                item(key = "cam$i-${cam.ip}-${cam.hd}") {
+                item(key = "cam$i-${cam.type}-${cam.ip}-${cam.url}-${cam.hd}") {
                     CameraCard(i, cam, big = focus == i, onToggleBig = { focus = if (focus == i) null else i })
                 }
             }
@@ -119,7 +118,7 @@ fun CamerasScreen(onBack: () -> Unit, onSetup: () -> Unit) {
 private fun CameraCard(i: Int, cam: TapoCam, big: Boolean, onToggleBig: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ptz = remember(cam.ip, cam.user, cam.password) { OnvifPtz(cam) }
+    val ptz = remember(cam.ip, cam.url, cam.onvifPort, cam.user, cam.password) { OnvifPtz(cam) }
     var status by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Preset?>(null) }
@@ -130,7 +129,8 @@ private fun CameraCard(i: Int, cam: TapoCam, big: Boolean, onToggleBig: () -> Un
         status = try { f(); null } catch (e: Exception) { "Orientation impossible : ${e.message}" }
     }
     // Positions lues dans la caméra (celles de l'appli Tapo aussi)
-    LaunchedEffect(cam.ip, cam.user, cam.password) {
+    LaunchedEffect(cam.ip, cam.url, cam.onvifPort, cam.user, cam.password) {
+        if (!cam.hasPtz) return@LaunchedEffect
         try {
             val p = ptz.presets()
             presets = p
@@ -142,14 +142,15 @@ private fun CameraCard(i: Int, cam: TapoCam, big: Boolean, onToggleBig: () -> Un
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(cam.displayName(i), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                FilterChip(selected = cam.hd, onClick = { CameraStore.update(ctx, i) { it.copy(hd = !it.hd) } }, label = { Text(if (cam.hd) "HD" else "SD") })
+                if (cam.type == CamType.TAPO) FilterChip(selected = cam.hd, onClick = { CameraStore.update(ctx, i) { it.copy(hd = !it.hd) } }, label = { Text(if (cam.hd) "HD" else "SD") })
                 Spacer(Modifier.width(6.dp))
                 TextButton(onClick = onToggleBig) { Text(if (big) "Réduire" else "Agrandir") }
             }
-            RtspPlayer(cam.rtspUrl(), Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
+            if (cam.usesRtsp) RtspPlayer(cam.rtspUrl(), Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)), tls = cam.type == CamType.BAMBU)
+            else fr.printmonitor.ui.CameraView(cam.mjpegUrl(), null, Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)))
 
-            // Orientation (C210 motorisée)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Orientation (caméras motorisées : Tapo C210, ONVIF PTZ)
+            if (cam.hasPtz) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     PadButton("▲") { act("…") { ptz.nudge(0f, 1f) } }
                     Row { PadButton("◀") { act("…") { ptz.nudge(-1f, 0f) } }; Spacer(Modifier.size(52.dp)); PadButton("▶") { act("…") { ptz.nudge(1f, 0f) } } }
@@ -222,7 +223,7 @@ private fun PadButton(label: String, onClick: () -> Unit) {
 /** Lecteur RTSP (Media3), en TCP pour passer aussi par le VPN ; arrêté quand l'écran n'est plus visible. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun RtspPlayer(url: String, modifier: Modifier = Modifier) {
+fun RtspPlayer(url: String, modifier: Modifier = Modifier, tls: Boolean = false) {
     val ctx = LocalContext.current
     var error by remember(url) { mutableStateOf<String?>(null) }
     var retry by remember(url) { mutableStateOf(0) }
@@ -231,7 +232,10 @@ fun RtspPlayer(url: String, modifier: Modifier = Modifier) {
     LaunchedEffect(error) { if (error != null) { kotlinx.coroutines.delay(5_000); retry++ } }
     val player = remember(url, retry, epoch) {
         ExoPlayer.Builder(ctx).build().apply {
-            setMediaSource(RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(8000).createMediaSource(MediaItem.fromUri(url)))
+            val f = RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(8000)
+            // Bambu Lab X1/H2D : RTSP dans TLS (certificat auto-signé de l'imprimante)
+            if (tls) f.setSocketFactory(fr.printmonitor.printers.BambuLan.factory)
+            setMediaSource(f.createMediaSource(MediaItem.fromUri(url)))
             volume = 0f
             playWhenReady = true
             prepare()
@@ -295,7 +299,7 @@ fun CameraSetupScreen(onDone: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Caméras Tapo") },
+            title = { Text("Caméras") },
             actions = { TextButton(onClick = { CameraStore.save(ctx, list); onDone() }) { Text("Enregistrer") } },
         )
     }) { pad ->
@@ -304,9 +308,7 @@ fun CameraSetupScreen(onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                "Dans l'appli Tapo : caméra › Paramètres › Paramètres avancés › Compte de la caméra. " +
-                    "Créez un identifiant et un mot de passe (différents de votre compte TP-Link) et saisissez-les ici. " +
-                    "Donnez une adresse IP fixe à chaque caméra dans la box. Laissez l'adresse vide pour ne pas utiliser l'emplacement.",
+                "Jusqu'à 4 caméras. Donnez une adresse IP fixe à chaque caméra dans la box. Laissez l'adresse vide pour ne pas utiliser l'emplacement.",
                 style = MaterialTheme.typography.bodySmall,
             )
             list.forEachIndexed { i, c ->
@@ -314,12 +316,37 @@ fun CameraSetupScreen(onDone: () -> Unit) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Caméra ${i + 1}", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(c.name, { v -> set(i) { it.copy(name = v) } }, label = { Text("Nom (ex. Atelier)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(c.ip, { v -> set(i) { it.copy(ip = v.filter { ch -> ch.isDigit() || ch == '.' }) } }, label = { Text("Adresse IP") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(c.user, { v -> set(i) { it.copy(user = v.trim()) } }, label = { Text("Identifiant du compte de la caméra") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(c.password, { v -> set(i) { it.copy(password = v) } }, label = { Text("Mot de passe du compte de la caméra") }, singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        CamTypeChoice(c.type) { t -> set(i) { it.copy(type = t) } }
+                        val hint = when (c.type) {
+                            CamType.TAPO -> "Dans l'appli Tapo : caméra › Paramètres › Paramètres avancés › Compte de la caméra. Créez un identifiant et un mot de passe (différents du compte TP-Link)."
+                            CamType.RTSP -> "Adresse RTSP donnée par le fabricant (ex. rtsp://192.168.1.30:554/stream1). Port ONVIF (souvent 80, 8000 ou 8899) pour orienter une caméra motorisée ; 0 sinon."
+                            CamType.MJPEG -> "Adresse du flux MJPEG (ex. http://192.168.1.40:8080/?action=stream) ou d'une image JPEG."
+                            CamType.BAMBU -> "Mode LAN de l'imprimante activé. P1S, P1P, A1, A1 mini : caméra JPEG. X1C, X1E, H2D : flux RTSPS (prise en charge expérimentale)."
+                        }
+                        Text(hint, style = MaterialTheme.typography.bodySmall)
+                        if (c.type == CamType.TAPO || c.type == CamType.BAMBU) {
+                            OutlinedTextField(c.ip, { v -> set(i) { it.copy(ip = v.filter { ch -> ch.isDigit() || ch == '.' }) } }, label = { Text(if (c.type == CamType.BAMBU) "Adresse IP de l'imprimante" else "Adresse IP") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                        } else {
+                            OutlinedTextField(c.url, { v -> set(i) { it.copy(url = v.trim()) } }, label = { Text("Adresse du flux") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (c.type == CamType.TAPO || c.type == CamType.RTSP) {
+                            OutlinedTextField(c.user, { v -> set(i) { it.copy(user = v.trim()) } }, label = { Text(if (c.type == CamType.TAPO) "Identifiant du compte de la caméra" else "Identifiant (facultatif)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        if (c.type != CamType.MJPEG) {
+                            OutlinedTextField(c.password, { v -> set(i) { it.copy(password = v) } }, label = { Text(if (c.type == CamType.BAMBU) "Code d'accès de l'imprimante" else "Mot de passe") }, singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (c.type == CamType.RTSP) {
+                            OutlinedTextField(if (c.onvifPort == 0) "" else c.onvifPort.toString(), { v -> set(i) { it.copy(onvifPort = v.filter { ch -> ch.isDigit() }.take(5).toIntOrNull() ?: 0) } },
+                                label = { Text("Port ONVIF (orientation, facultatif)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (c.type == CamType.BAMBU) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("X1C, X1E ou H2D (flux RTSPS)", Modifier.weight(1f))
+                            Switch(c.bambuRtsps, { v -> set(i) { it.copy(bambuRtsps = v) } })
+                        }
+                        if (c.type == CamType.TAPO) Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Haute définition")
                                 Text("Flux 1 (2K). Désactivé : flux 2, plus léger, conseillé à distance.", style = MaterialTheme.typography.bodySmall)
@@ -327,7 +354,7 @@ fun CameraSetupScreen(onDone: () -> Unit) {
                             Switch(c.hd, { v -> set(i) { it.copy(hd = v) } })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(enabled = c.configured, onClick = {
+                            if (c.hasPtz) OutlinedButton(enabled = c.configured, onClick = {
                                 test.value = test.value.toMutableList().also { it[i] = "Test…" }
                                 scope.launch {
                                     val r = try { val p = OnvifPtz(c).presets(); "Connexion réussie · ${p.size} position(s) mémorisée(s)" } catch (e: Exception) { "Échec : ${e.message}" }
@@ -339,6 +366,17 @@ fun CameraSetupScreen(onDone: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CamTypeChoice(current: CamType, onPick: (CamType) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(current.label) }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CamType.entries.forEach { t -> androidx.compose.material3.DropdownMenuItem(text = { Text(t.label) }, onClick = { open = false; onPick(t) }) }
         }
     }
 }

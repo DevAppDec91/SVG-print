@@ -106,9 +106,13 @@ export function materialProfile(matId, printerId, retractDefaults) {
   return baseProfile(matId, printerId, retractDefaults);
 }
 
+// Profil de vitesses le plus proche pour une imprimante du catalogue (défini par profiles.js)
+let printerLike = (id) => id;
+export function setPrinterLike(fn) { printerLike = fn; }
+
 function baseProfile(matId, printerId, retractDefaults) {
   const m = MATERIALS[matId] || MATERIALS.petg_hs;
-  const pick = (v) => (v && typeof v === 'object' ? v[printerId] ?? v.cc : v);
+  const pick = (v) => (v && typeof v === 'object' ? v[printerId] ?? v[printerLike(printerId)] ?? v.cc : v);
   return {
     material: m.id,
     type: m.type,

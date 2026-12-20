@@ -76,7 +76,7 @@ async function shots() {
   const zip = zipSync({ '3D/3dmodel.model': strToU8(model), 'Metadata/model_settings.config': strToU8(cfg), 'Metadata/project_settings.config': strToU8(JSON.stringify({ filament_colour: ['#F2F2F2', '#E0473A'], filament_type: ['PLA', 'PLA'] })) });
   const b64 = Buffer.from(zip).toString('base64');
   await run(`document.querySelector('.tabs [data-tab="model"]').click();
-    document.querySelector('#m3PrinterSeg [data-printer="cc"]').click();`);
+    (() => { const s = document.querySelector('#m3PrinterSeg'); s.value = 'cc'; s.dispatchEvent(new Event('change', { bubbles: true })); })();`);
   await wait(600);
   await run(`const bin = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
     const dt = new DataTransfer(); dt.items.add(new File([bin], 'exemple-2-couleurs.3mf'));

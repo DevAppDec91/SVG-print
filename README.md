@@ -7,7 +7,7 @@ Application unique qui réunit trois outils, organisés en onglets :
 | **Vectoriser** | *Trait Fin* : photo, scan ou croquis → SVG (ligne centrale ou contour), puis bouton **Imprimer en 3D** | Android, Windows |
 | **Relief SVG** | *SVG2Print* : tranchage du SVG en plaque/relief et envoi à l'imprimante (détails ci-dessous) | Android, Windows |
 | **Modèle 3D** | Fichiers STL, 3MF, OBJ : orientation « solidité », supports automatiques, PLA/PETG/TPU/nylon, multifilament CANVAS, tranchage et envoi | Android, Windows |
-| **Surveiller** | *PrintMonitor* : état des 2 Centauri Carbon et de la K1, caméras, prises Tapo, alertes de fin d'impression | Android |
+| **Surveiller** | *PrintMonitor* : état de 6 imprimantes toutes marques, caméras (Tapo, RTSP/ONVIF, MJPEG, Bambu Lab), prises connectées (Tapo, Kasa, Shelly, Tasmota, Home Assistant), alertes de fin d'impression | Android |
 
 Le dépôt contient aussi deux projets indépendants : [`fiches-3d/`](fiches-3d/) (fiches pratiques d'impression 3D) et [`stl2step/`](stl2step/) (conversion STL → STEP pour la CAO, appli Android et appli Python).
 
@@ -44,15 +44,21 @@ tranchée directement dans l'application puis **envoyée et lancée** sur l'impr
 
 Imprimantes prises en charge :
 
-| Imprimante | Connexion | Plateau |
+Seules les imprimantes surveillables et pilotables à distance en local sont proposées (catalogue : `src/core/catalog.js`).
+
+| Marque | Modèles | Connexion |
 |---|---|---|
-| Elegoo Centauri Carbon | SDCP v3 : envoi HTTP par blocs de 1 Mio avec contrôle MD5, démarrage par WebSocket (port 3030) | 256 × 256 mm |
-| Creality K1 / K1C | API Moonraker (port 7125, ou 4408/4409 avec un mod) | 220 × 220 mm |
+| Elegoo | Centauri Carbon (CANVAS) | SDCP v3 : envoi HTTP par blocs de 1 Mio avec contrôle MD5, démarrage par WebSocket (port 3030) |
+| Elegoo | Neptune 4 / 4 Pro / 4 Plus / 4 Max, OrangeStorm Giga | Klipper / Moonraker (port 7125) |
+| Creality | K1, K1C, K1 SE, K1 Max, K2 Plus, Hi, Ender-3 V3 / V3 KE / V3 Plus, CR-10 SE | Creality OS d'origine : `POST /upload/`, lancement et état par WebSocket 9999 (Moonraker si un port est saisi) |
+| Bambu Lab | X1C, X1E, P1S, P1P, A1, A1 mini, H2D (expérimental) | Mode LAN + développeur : FTPS implicite (990) et MQTT TLS (8883) |
+| Prusa | MK4S, MK4, MK3.9, Core One, XL, MINI | PrusaLink : `PUT /api/v1/files/usb/…` avec `Print-After-Upload` (Digest ou clé API) |
+| UltiMaker | S7, S5, S3, UM3, 2+ Connect | API locale : appairage, `POST /api/v1/print_job` (Digest), G-code Griffin, 2,85 mm |
 
 ## Utilisation
 
 1. **Fichier** — ouvrez un SVG. Les formes pleines, les traits (parcours) et les transformations sont pris en compte. Le blanc peut être traité comme du vide. Le texte doit être converti en tracés (Inkscape : *Chemin › Objet en chemin*).
-2. **Imprimante** — choisissez la Centauri Carbon ou la K1 et saisissez son adresse IP (bouton *Rechercher* pour la Centauri Carbon sous Windows et Android).
+2. **Imprimante** — choisissez le modèle (liste groupée par marque), saisissez son adresse IP et, selon la marque, ses identifiants (Bambu Lab, PrusaLink, appairage UltiMaker). Bouton *Rechercher* pour la Centauri Carbon sous Windows et Android.
 3. **Motif** — positif ou négatif, largeur/hauteur (proportions verrouillées ou non), échelle en %, rotation, miroir horizontal/vertical, *Agrandir au plateau*. Hauteur du motif réglable de 0,2 à 1 mm (raccourcis 0,2 · 0,4 · 0,6 · 0,8 · 1 mm). Par défaut : plaque de 1 mm + motif de 1 mm, marge 5 mm, coins arrondis. Avec une épaisseur de plaque à 0, le mode négatif donne un **pochoir**.
 4. **Filament** — réglage eSUN PETG+HS optimisé proposé d'office pour chaque imprimante, modifiable et réinitialisable.
 5. **Trancher et imprimer** — aperçu couche par couche, durée et poids estimés, enregistrement du G-code, envoi et lancement de l'impression.

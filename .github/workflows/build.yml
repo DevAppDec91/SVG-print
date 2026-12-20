@@ -49,6 +49,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
+      # Les faux serveurs des tests imitent les imprimantes sur leurs vrais ports (80, 990…)
+      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0
       - run: npm test
       - run: npm run android:sync
       - name: Compiler l'APK

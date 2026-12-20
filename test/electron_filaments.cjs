@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
     check(nFields >= 20, `mode expert : ${nFields} réglages d'extrusion`);
     await shot('fil_expert.png');
     // 4. Ces filaments apparaissent dans Modèle 3D ; tranchage avec le filament expert
-    await run(`document.querySelector('.tabs [data-tab="model"]').click(); document.querySelector('#m3PrinterSeg [data-printer="cc"]')?.click();`);
+    await run(`document.querySelector('.tabs [data-tab="model"]').click(); (() => { const s = document.querySelector('#m3PrinterSeg'); s.value = 'cc'; s.dispatchEvent(new Event('change', { bubbles: true })); })();`);
     await wait(500);
     const opts = await run(`return [...document.querySelectorAll('#m3Slots .slot select')[0].options].map(o => o.text);`);
     check(opts.includes('PETG gris atelier') && opts.includes('PLA expert'), `filaments proposés dans Modèle 3D (${opts.slice(-2).join(', ')})`);

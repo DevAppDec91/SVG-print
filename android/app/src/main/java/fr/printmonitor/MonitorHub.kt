@@ -6,11 +6,16 @@ import fr.printmonitor.data.PlugState
 import fr.printmonitor.data.PrintStatus
 import fr.printmonitor.data.PrinterId
 import fr.printmonitor.data.PrinterState
-import fr.printmonitor.data.PrinterType
+import fr.printmonitor.data.PrinterKind
 import fr.printmonitor.printers.CrealityK1Client
 import fr.printmonitor.printers.ElegooSdcpClient
 import fr.printmonitor.printers.PrinterClient
-import fr.printmonitor.tapo.TapoKlapClient
+import fr.printmonitor.plugs.PlugClient
+import fr.printmonitor.plugs.Plugs
+import fr.printmonitor.printers.BambuClient
+import fr.printmonitor.printers.MoonrakerClient
+import fr.printmonitor.printers.PrusaLinkClient
+import fr.printmonitor.printers.UltimakerClient
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +34,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** Point central : connexions imprimantes, prises Tapo, alertes et extinction automatique. */
+/** Point central : connexions imprimantes (toutes marques), prises connectées, alertes et extinction automatique. */
 object MonitorHub {
     // Une erreur imprévue dans une connexion est journalisée au lieu de faire planter l'application
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
@@ -53,7 +58,7 @@ object MonitorHub {
     fun plug(id: PrinterId): StateFlow<PlugState> = plugFlows.getValue(id)
 
     private val clients = ConcurrentHashMap<PrinterId, PrinterClient>()
-    private val plugClients = ConcurrentHashMap<PrinterId, TapoKlapClient>()
+    private val plugClients = ConcurrentHashMap<PrinterId, PlugClient>()
     private var plugPoll: Job? = null
     private val autoOffJobs = ConcurrentHashMap<PrinterId, Job>()
 
@@ -176,7 +181,7 @@ object MonitorHub {
         }
         else PrinterId.entries.forEach { id ->
             val pc = cfg.printer(id)
-            plugFlows.getValue(id).value = PlugState(configured = cfg.tapoEmail.isNotBlank() && cfg.tapoPassword.isNotBlank() && pc.plugIp.isNotBlank())
+            plugFlows.getValue(id).value = PlugState(configured = cfg.plugReady(id))
         }
         refreshService()
     }
@@ -185,16 +190,19 @@ object MonitorHub {
     private fun startClients() {
         val cfg = _config.value
         running = true
-        val tapoOk = cfg.tapoEmail.isNotBlank() && cfg.tapoPassword.isNotBlank()
         PrinterId.entries.forEach { id ->
             val pc = cfg.printer(id)
             val flow = printerFlows.getValue(id)
-            if (pc.ip.isNotBlank()) clients[id] = when (id.type) {
-                PrinterType.ELEGOO_CC -> ElegooSdcpClient(pc.ip, pc.cameraUrl, flow, wsHttp, scope)
-                PrinterType.CREALITY_K1 -> CrealityK1Client(pc.ip, pc.cameraUrl, flow, wsHttp, scope)
+            val m = cfg.model(id)
+            if (pc.ip.isNotBlank()) clients[id] = when (m.kind) {
+                PrinterKind.SDCP -> ElegooSdcpClient(pc.ip, pc.cameraUrl, flow, wsHttp, scope)
+                PrinterKind.CREALITY -> CrealityK1Client(pc.ip, pc.cameraUrl, flow, wsHttp, scope)
+                PrinterKind.MOONRAKER -> MoonrakerClient(pc.ip, pc.cameraUrl, flow, wsHttp, scope)
+                PrinterKind.PRUSALINK -> PrusaLinkClient(pc.ip, pc.user, pc.password, pc.apiKey, tapoHttp, flow, scope)
+                PrinterKind.ULTIMAKER -> UltimakerClient(pc.ip, pc.cameraUrl, pc.umId, pc.umKey, tapoHttp, flow, scope)
+                PrinterKind.BAMBU -> BambuClient(pc.ip, pc.serial, pc.accessCode, m.camera == "bambu-jpeg", pc.cameraUrl, flow, scope)
             }
-            if (tapoOk && pc.plugIp.isNotBlank()) plugClients[id] =
-                TapoKlapClient(pc.plugIp, cfg.tapoEmail, cfg.tapoPassword, tapoHttp)
+            Plugs.create(cfg, id, tapoHttp)?.let { plugClients[id] = it }
         }
         clients.values.forEach { it.start() }
         PrinterId.entries.forEach { id ->
@@ -240,7 +248,7 @@ object MonitorHub {
     // sans elle, la coupure demandée échouerait sans prévenir une fois l'application quittée.
     private fun serviceNeeded(): Boolean {
         val cfg = _config.value
-        val autoOffConfigured = PrinterId.entries.any { cfg.printer(it).autoOff && cfg.printer(it).plugIp.isNotBlank() }
+        val autoOffConfigured = PrinterId.entries.any { cfg.printer(it).autoOff && cfg.plugReady(it) }
         val inGrace = System.currentTimeMillis() < graceUntil
         return powerOffPending() ||
             (cfg.backgroundMonitoring && printing()) ||
@@ -307,15 +315,8 @@ object MonitorHub {
         val c = plugClients[id] ?: return
         val flow = plugFlows.getValue(id)
         try {
-            val info = c.getDeviceInfo()
-            val energy = try { c.getEnergyUsage() } catch (_: Exception) { null } // P100/P105 : pas de mesure
-            flow.value = PlugState(
-                configured = true,
-                reachable = true,
-                on = info.optBoolean("device_on"),
-                powerW = energy?.optDouble("current_power")?.takeIf { !it.isNaN() }?.div(1000.0),
-                todayWh = energy?.optDouble("today_energy")?.takeIf { !it.isNaN() },
-            )
+            val r = c.read()
+            flow.value = PlugState(configured = true, reachable = true, on = r.on, powerW = r.powerW, todayWh = r.todayWh)
         } catch (e: Exception) {
             flow.value = PlugState(configured = true, reachable = false, error = e.message)
         }
@@ -388,7 +389,7 @@ object MonitorHub {
             if (setPlugNow(id, false)) {
                 Notifier.alert(appContext, id, "${cooled.name} : prise coupée", "Buse sous 80 °C, imprimante éteinte automatiquement")
             } else {
-                Notifier.alert(appContext, id, "${cooled.name} : coupure impossible", "La prise Tapo n'a pas répondu : éteignez l'imprimante à la main")
+                Notifier.alert(appContext, id, "${cooled.name} : coupure impossible", "La prise n'a pas répondu : éteignez l'imprimante à la main")
             }
             if (id in _powerOffOnce.value) armPowerOff(id, false)
             autoOffJobs.remove(id)

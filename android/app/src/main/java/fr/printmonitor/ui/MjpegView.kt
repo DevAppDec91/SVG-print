@@ -69,6 +69,7 @@ fun CameraView(url: String, fallbackUrl: String?, modifier: Modifier = Modifier)
  * était prise à tort pour une page web).
  */
 private fun isWebPage(url: String): Boolean {
+    if (url.startsWith("bambu://")) return false
     val u = url.lowercase().substringBefore('#')
     val path = u.substringAfter("://").substringAfter('/', "").substringBefore('?')
     val hasQuery = u.contains('?')
@@ -155,7 +156,43 @@ fun MjpegView(url: String, modifier: Modifier = Modifier, onFirstFailure: (() ->
 /** Taille maximale d'une image : au-delà, flux corrompu (pas de marqueur de fin) → image abandonnée. */
 private const val MAX_FRAME_BYTES = 4 * 1024 * 1024
 
+/**
+ * Caméra des Bambu Lab P1/A1 : images JPEG sur TLS, port 6000 (mode LAN).
+ * URL interne : bambu://bblp:CODE@IP
+ */
+private suspend fun readBambu(url: String, onFrame: (ImageBitmap) -> Unit) {
+    val ctx = currentCoroutineContext()
+    val rest = url.removePrefix("bambu://")
+    val code = java.net.URLDecoder.decode(rest.substringBefore('@').substringAfter(':'), "UTF-8")
+    val ip = rest.substringAfter('@').substringBefore('/')
+    val s = fr.printmonitor.printers.BambuLan.tlsSocket(ip, 6000, 8000)
+    s.use { sock ->
+        sock.soTimeout = 15000
+        val auth = java.nio.ByteBuffer.allocate(80).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        auth.putInt(0x40); auth.putInt(0x3000); auth.putInt(0); auth.putInt(0)
+        auth.put("bblp".toByteArray().copyOf(32)); auth.put(code.toByteArray().copyOf(32))
+        sock.outputStream.write(auth.array()); sock.outputStream.flush()
+        val inp = java.io.DataInputStream(sock.inputStream)
+        val head = ByteArray(16)
+        var lastEmit = 0L
+        while (true) {
+            ctx.ensureActive()
+            inp.readFully(head)
+            val size = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
+            if (size <= 0 || size > MAX_FRAME_BYTES) throw IllegalStateException("flux caméra invalide (code d’accès ?)")
+            val img = ByteArray(size)
+            inp.readFully(img)
+            val now = System.currentTimeMillis()
+            if (now - lastEmit >= 80) {
+                lastEmit = now
+                BitmapFactory.decodeByteArray(img, 0, img.size)?.let { onFrame(it.asImageBitmap()) }
+            }
+        }
+    }
+}
+
 private suspend fun readStream(url: String, onFrame: (ImageBitmap) -> Unit) {
+    if (url.startsWith("bambu://")) return readBambu(url, onFrame)
     val ctx = currentCoroutineContext()
     MonitorHub.streamHttp.newCall(Request.Builder().url(url).build()).execute().use { resp ->
         if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")

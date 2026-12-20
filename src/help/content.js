@@ -41,7 +41,7 @@ ${see('tabs', 'printers', 'install')}`,
 <tr><td><b>Relief SVG</b></td><td>SVG → plaque avec motif en relief (positif) ou en creux (négatif), tranchage intégré et envoi à l'imprimante.</td><td>Android, Windows</td></tr>
 <tr><td><b>Modèle 3D</b></td><td>STL / 3MF / OBJ → orientation, supports, filaments, multicolore CANVAS, tranchage CuraEngine et envoi.</td><td>Android, Windows</td></tr>
 <tr><td><b>Filaments</b></td><td>Vos filaments nommés : mode rapide (vitesse seule, débit calculé) ou mode expert (tous les réglages d’extrusion, comme Cura).</td><td>Android, Windows</td></tr>
-<tr><td><b>Surveiller</b></td><td>État des imprimantes, caméras, pause / reprise / arrêt, lumière, prises Tapo, alertes de fin d'impression.</td><td>Android</td></tr>
+<tr><td><b>Surveiller</b></td><td>État des imprimantes, caméras, pause / reprise / arrêt, lumière, prises connectées, alertes de fin d'impression, toutes marques.</td><td>Android</td></tr>
 <tr><td><b>Aide</b></td><td>Cette aide : sommaire, index, recherche. Les boutons <b>?</b> des étapes ouvrent directement le bon sujet (touche <kbd>F1</kbd> sous Windows).</td><td>Android, Windows</td></tr>
 </table>
 <h4>Utiliser l'aide</h4>
@@ -56,14 +56,21 @@ ${figN('telephone', 'Sur téléphone, les réglages passent sous la vue')}`,
   },
   {
     id: 'printers', title: 'Imprimantes et filaments pris en charge', parent: 'intro',
-    keywords: ['imprimante', 'Centauri Carbon', 'Elegoo', 'Creality', 'K1', 'K1C', 'plateau', 'filament', 'matière'],
+    keywords: ['imprimante', 'Centauri Carbon', 'Elegoo', 'Creality', 'K1', 'K1C', 'K2', 'Ender', 'Neptune', 'Bambu', 'P1S', 'X1C', 'A1', 'Prusa', 'MK4', 'Core One', 'UltiMaker', 'S5', 'S7', 'plateau', 'filament', 'matière', 'protocole', 'compatible'],
     html: `
+<p>Seules les imprimantes que l'on peut <b>surveiller</b> et à qui l'on peut <b>envoyer puis lancer</b> une impression sur le réseau local sont proposées. Le modèle se choisit dans la liste <b>Modèle d'imprimante</b> (onglets Relief SVG et Modèle 3D), groupée par marque.</p>
 <table class="htab">
-<tr><th>Imprimante</th><th>Volume</th><th>Connexion</th><th>Multicolore</th></tr>
-<tr><td>Elegoo Centauri Carbon</td><td>256 × 256 × 256 mm</td><td>SDCP : envoi HTTP par blocs de 1 Mio avec contrôle MD5, lancement par WebSocket (port 3030)</td><td>CANVAS, 4 emplacements</td></tr>
-<tr><td>Creality K1 / K1C</td><td>220 × 220 × 250 mm</td><td>Moonraker (port 7125, ou 4408/4409 avec un mod) ; WebSocket 9999 pour la surveillance</td><td>—</td></tr>
+<tr><th>Marque</th><th>Modèles</th><th>Connexion (envoi, lancement, surveillance)</th><th>À prévoir</th></tr>
+<tr><td>Elegoo</td><td>Centauri Carbon (CANVAS 4 emplacements)</td><td>SDCP : envoi HTTP par blocs avec contrôle MD5, lancement par WebSocket (port 3030)</td><td>—</td></tr>
+<tr><td>Elegoo</td><td>Neptune 4, 4 Pro, 4 Plus, 4 Max, OrangeStorm Giga</td><td>Klipper / Moonraker (port 7125)</td><td>—</td></tr>
+<tr><td>Creality</td><td>K1, K1C, K1 SE, K1 Max, K2 Plus, Hi, Ender-3 V3, V3 KE, V3 Plus, CR-10 SE</td><td>Creality OS d'origine : envoi HTTP, lancement et surveillance par WebSocket (port 9999). Un port saisi (7125, 4408) utilise Moonraker (imprimante rootée).</td><td>—</td></tr>
+<tr><td>Bambu Lab</td><td>X1 Carbon, X1E, P1S, P1P, A1, A1 mini, H2D (buse droite, expérimental)</td><td>MQTT chiffré (port 8883) et FTPS (port 990)</td><td><b>Mode LAN</b> et <b>mode développeur</b> activés sur l'imprimante ; n° de série et code d'accès</td></tr>
+<tr><td>Prusa</td><td>MK4S, MK4, MK3.9/MK3.9S, Core One, XL (1 tête), MINI/MINI+</td><td>PrusaLink : envoi sur la clé USB avec lancement</td><td>Utilisateur « maker » et mot de passe PrusaLink, ou clé API</td></tr>
+<tr><td>UltiMaker</td><td>S7, S5, S3, Ultimaker 3 / 3 Extended, 2+ Connect</td><td>API locale (G-code « Griffin », filament 2,85 mm)</td><td>Appairage une fois, à accepter sur l'écran de l'imprimante</td></tr>
 </table>
-<p>Filaments proposés (1,75 mm, buse 0,4) avec un réglage optimisé par imprimante :</p>
+<p><b>Non proposées</b> (pas de surveillance ou de lancement à distance en local) : Ender-3 S1/V2 et CR-10 classiques, Neptune 3 et plus anciennes (pas de réseau d'origine), Centauri Carbon 2 (protocole pas encore documenté), Prusa MK3S+ sans carte Raspberry Pi, Bambu Lab sans mode LAN.</p>
+<p>Chaque modèle a son G-code de démarrage (chauffe, origine, palpage du plateau si la machine en a un, ligne de purge dans le plateau) et ses vitesses. Les réglages (adresse, filament, impression) sont gardés <b>par modèle</b>.</p>
+<p>Filaments proposés (1,75 mm, ou 2,85 mm sur UltiMaker, buse 0,4) avec un réglage optimisé par imprimante :</p>
 <table class="htab">
 <tr><th>Matière</th><th>Buse (1re couche)</th><th>Plateau</th><th>Ventilateur</th><th>Débit max</th><th>Remarques</th></tr>
 <tr><td>PLA HS (eSUN ePLA-HS)</td><td>220 °C (225)</td><td>60 °C</td><td>100 %</td><td>21 mm³/s (CC) · 20 (K1)</td><td>Ventilation de la chambre activée sur la Centauri</td></tr>
@@ -114,19 +121,23 @@ ${see('first-connect', 'svg', 'm3')}`,
     keywords: ['connexion', 'adresse IP', 'tester', 'identifiant carte mère', 'MainboardID', 'rechercher', 'port', 'Moonraker', 'mes imprimantes', 'liste des imprimantes', 'gérer la liste'],
     html: `
 <p>Le téléphone ou le PC doit être sur le <b>même réseau</b> que l'imprimante (ou relié par VPN, voir <a href="#net-remote" data-topic="net-remote">@@net-remote@@</a>).</p>
+<p>Choisir d'abord le <b>modèle d'imprimante</b>, puis saisir son <b>adresse IP</b> (affichée dans les réglages réseau de l'écran de l'imprimante, par ex. 192.168.1.50). Les autres champs dépendent de la marque :</p>
 <table class="htab">
-<tr><th>Champ</th><th>Centauri Carbon</th><th>K1 / K1C</th></tr>
-<tr><td>Adresse IP</td><td colspan="2">Affichée dans les réglages réseau de l'écran de l'imprimante. Exemple : 192.168.1.50.</td></tr>
-<tr><td>Identifiant carte mère</td><td>Laisser « auto » : il est lu automatiquement au premier test.</td><td>—</td></tr>
-<tr><td>Port Moonraker</td><td>—</td><td>Laisser vide : 7125, 4408, 4409 et 80 sont essayés.</td></tr>
-<tr><td>Rechercher</td><td>Trouve la Centauri sur le réseau (diffusion « M99999 », port 3000).</td><td>—</td></tr>
+<tr><th>Imprimante</th><th>Champs</th></tr>
+<tr><td>Centauri Carbon</td><td><b>Identifiant carte mère</b> : laisser « auto », il est lu au premier test. <b>Rechercher</b> trouve la Centauri sur le réseau (diffusion « M99999 », port 3000).</td></tr>
+<tr><td>Creality (K1, K2, Hi, Ender-3 V3…)</td><td><b>Port Moonraker</b> : laisser vide pour le firmware d'origine (Creality OS). Saisir 7125 ou 4408 seulement si l'imprimante est rootée.</td></tr>
+<tr><td>Neptune 4, OrangeStorm Giga</td><td><b>Port Moonraker</b> : laisser vide (7125, 4408, 4409 et 80 sont essayés).</td></tr>
+<tr><td>Bambu Lab</td><td><b>N° de série</b> et <b>code d'accès</b>, affichés sur l'imprimante (Réglages › Réseau) une fois le mode LAN et le mode développeur activés.</td></tr>
+<tr><td>Prusa</td><td><b>Utilisateur</b> (« maker ») et <b>mot de passe</b> PrusaLink (Réglages › Réseau › PrusaLink sur l'imprimante), ou une <b>clé API</b>.</td></tr>
+<tr><td>UltiMaker</td><td><b>Appairer</b> : la demande « SVG2Print » s'affiche sur l'écran de l'imprimante ; l'accepter. L'API UltiMaker lance toujours le fichier dès l'envoi.</td></tr>
 </table>
+<p>Les identifiants sont enregistrés sur l'appareil, par adresse IP : choisir l'imprimante dans <b>Mes imprimantes</b> les retrouve. Ils sont aussi transmis à <b>Surveiller</b> (Android) au lancement d'une impression.</p>
 <h4>Mes imprimantes</h4>
 <p>La liste <b>Mes imprimantes</b>, en haut de l'étape Imprimante (onglets Relief SVG et Modèle 3D), évite de ressaisir les adresses :</p>
 <ul>
 <li>sur <b>Android</b>, elle reprend automatiquement les imprimantes de l'écran <b>Surveiller</b> (nom affiché et adresse IP) ; une modification faite dans <i>Surveiller › Réglages</i> est prise en compte au retour dans l'application ;</li>
-<li><b>Gérer la liste…</b> permet d'en ajouter d'autres (nom, modèle, adresse IP), notamment sous Windows ;</li>
-<li>choisir une imprimante règle le modèle et l'adresse dans les deux onglets ; l'identifiant carte mère de chaque Centauri Carbon est mémorisé ;</li>
+<li><b>Gérer la liste…</b> permet d'en ajouter d'autres (nom, modèle parmi toutes les marques, adresse IP), notamment sous Windows ;</li>
+<li>choisir une imprimante règle le modèle, l'adresse et les identifiants dans les deux onglets ; l'identifiant carte mère de chaque Centauri Carbon est mémorisé ;</li>
 <li><b>Autre imprimante (saisie manuelle)</b> affiche les champs habituels.</li>
 </ul>
 <p><b>Tester la connexion</b> affiche l'état de l'imprimante et ses températures.</p>
@@ -484,7 +495,16 @@ ${tip('Pour que la recharge automatique de l’imprimante accepte une autre bobi
     id: 'mon', title: 'Surveiller les imprimantes (Android)', parent: null,
     keywords: ['surveiller', 'surveillance', 'PrintMonitor', 'tableau de bord', 'Android'],
     html: `
-<p>L'onglet <b>Surveiller</b> ouvre l'écran natif de surveillance (Android uniquement). Il suit les <b>deux Centauri Carbon</b> et la <b>K1</b>, avec leurs caméras et leurs prises Tapo, entièrement en local (aucun cloud Elegoo, Creality ou TP-Link).</p>
+<p>L'onglet <b>Surveiller</b> ouvre l'écran natif de surveillance (Android uniquement). Il suit jusqu'à <b>6 imprimantes</b> de toutes les marques prises en charge (Elegoo, Creality, Bambu Lab, Prusa, UltiMaker), avec leurs caméras et leurs prises connectées, entièrement en local (aucun cloud).</p>
+<table class="htab">
+<tr><th>Imprimante</th><th>Suivi</th><th>Commandes</th><th>Caméra</th></tr>
+<tr><td>Centauri Carbon</td><td>SDCP, temps réel</td><td>pause, reprise, arrêt, lumière</td><td>intégrée</td></tr>
+<tr><td>Creality OS</td><td>WebSocket 9999, temps réel</td><td>pause, reprise, arrêt, lumière</td><td>intégrée (8080 ou page 8000)</td></tr>
+<tr><td>Klipper / Moonraker</td><td>WebSocket 7125, temps réel</td><td>pause, reprise, arrêt</td><td>webcam 8080</td></tr>
+<tr><td>Bambu Lab</td><td>MQTT, temps réel</td><td>pause, reprise, arrêt, lumière</td><td>P1/A1 : intégrée ; X1/H2D : écran Caméras</td></tr>
+<tr><td>Prusa</td><td>PrusaLink, toutes les 3 s</td><td>pause, reprise, arrêt</td><td>—</td></tr>
+<tr><td>UltiMaker</td><td>API locale, toutes les 3 s</td><td>pause, reprise, arrêt, lumière (après appairage)</td><td>intégrée 8080</td></tr>
+</table>
 <p><b>‹ Retour</b> revient à l'application ; <b>Réglages</b> ouvre la configuration.</p>
 ${see('mon-dash', 'mon-tapo', 'mon-settings')}`,
   },
@@ -506,34 +526,50 @@ ${see('mon-dash', 'mon-tapo', 'mon-settings')}`,
 ${warn('La surveillance à distance ne remplace pas un détecteur de fumée près des imprimantes.')}`,
   },
   {
-    id: 'mon-tapo', title: 'Prises Tapo et extinction automatique', parent: 'mon',
-    keywords: ['Tapo', 'prise', 'P110', 'P115', 'consommation', 'puissance', 'extinction automatique', 'éteindre à la fin', 'couper la prise', 'compatibilité tierce'],
+    id: 'mon-tapo', title: 'Prises connectées et extinction automatique', parent: 'mon',
+    keywords: ['Tapo', 'Kasa', 'Shelly', 'Tasmota', 'Sonoff', 'Home Assistant', 'prise', 'P110', 'P115', 'HS110', 'KP115', 'consommation', 'puissance', 'extinction automatique', 'éteindre à la fin', 'couper la prise', 'compatibilité tierce', 'jeton'],
     html: `
+<p>Chaque imprimante peut avoir sa prise connectée, choisie dans <i>Surveiller › Réglages › Prise connectée</i> :</p>
+<table class="htab">
+<tr><th>Prise</th><th>Réglage</th><th>Mesure</th></tr>
+<tr><td>TP-Link <b>Tapo</b> (P100, P110, P115…)</td><td>Adresse IP + compte Tapo (une fois pour toutes les prises)</td><td>puissance et consommation du jour (P110/P115)</td></tr>
+<tr><td>TP-Link <b>Kasa</b> (HS100, HS103, HS110, KP115…)</td><td>Adresse IP (protocole local, port 9999)</td><td>puissance (HS110, KP115)</td></tr>
+<tr><td><b>Shelly</b> (Plug S, Plus Plug S, Gen1 à Gen3)</td><td>Adresse IP ; authentification de la prise désactivée</td><td>puissance</td></tr>
+<tr><td><b>Tasmota</b> / Sonoff (Athom, Nous…)</td><td>Adresse IP</td><td>puissance et consommation du jour</td></tr>
+<tr><td><b>Home Assistant</b> (toute prise qu'il pilote)</td><td>Entité (<code>switch.prise_imprimante</code>) + adresse de Home Assistant et jeton longue durée (une fois)</td><td>selon la prise</td></tr>
+</table>
 <ul>
-<li>Marche / arrêt de la prise, <b>puissance</b> instantanée et <b>consommation du jour</b> (P110 / P115).</li>
+<li>Marche / arrêt de la prise, <b>puissance</b> instantanée et <b>consommation du jour</b> quand la prise les mesure.</li>
 <li>Garde-fou : couper une prise alors que la buse est chaude ou qu'une impression tourne demande une confirmation.</li>
 <li><b>Extinction automatique</b> (option par imprimante, dans les réglages) : la prise est coupée après <b>chaque</b> impression, dès que la buse est redescendue <b>sous 80 °C</b> (deux mesures de suite).</li>
-<li><b>Éteindre à la fin de l'impression</b> (interrupteur sur la carte de l'imprimante) : même coupure, pour l'impression en cours seulement. Il s'arme aussi avec la case <i>Éteindre l'imprimante à la fin (prise Tapo)</i> au moment de l'envoi, dans les onglets Relief SVG et Modèle 3D.</li>
+<li><b>Éteindre à la fin de l'impression</b> (interrupteur sur la carte de l'imprimante) : même coupure, pour l'impression en cours seulement. Il s'arme aussi avec la case <i>Éteindre l'imprimante à la fin</i> au moment de l'envoi, dans les onglets Relief SVG et Modèle 3D.</li>
 <li>Une impression <b>annulée</b> ne coupe pas la prise. Si la prise ne répond pas, une notification demande d'éteindre à la main. La surveillance reste active écran éteint jusqu'à la coupure.</li>
 </ul>
-${tip('Dans l’appli Tapo : Moi › Services tiers › Compatibilité tierce → activer. Sans cette option, les firmwares récents refusent les connexions locales.')}`,
+${tip('Tapo : dans l’appli Tapo, Moi › Services tiers › Compatibilité tierce → activer. Sans cette option, les firmwares récents refusent les connexions locales. Kasa récentes (protocole KLAP) : choisir « Tapo ». Home Assistant : Profil › Sécurité › Jetons d’accès longue durée.')}`,
   },
   {
-    id: 'mon-cam', title: 'Caméras Tapo (C210)', parent: 'mon',
-    keywords: ['caméra', 'Tapo', 'C210', 'C210P2', 'RTSP', 'ONVIF', 'position', 'orientation', 'preset', 'vidéo'],
+    id: 'mon-cam', title: 'Caméras (Tapo, RTSP/ONVIF, MJPEG, Bambu Lab)', parent: 'mon',
+    keywords: ['caméra', 'Tapo', 'C210', 'C210P2', 'RTSP', 'ONVIF', 'MJPEG', 'Bambu', 'Reolink', 'Hikvision', 'position', 'orientation', 'preset', 'vidéo'],
     html: `
-<p>L'onglet <b>Caméras</b> (Android) affiche jusqu'à <b>2 caméras Tapo</b> en direct, en local ou à distance par le VPN.</p>
-<h4>Préparer chaque caméra</h4>
+<p>L'onglet <b>Caméras</b> (Android) affiche jusqu'à <b>4 caméras</b> en direct, en local ou à distance par le VPN. Type de chaque caméra :</p>
+<table class="htab">
+<tr><th>Type</th><th>Réglage</th><th>Orientation</th></tr>
+<tr><td><b>Tapo</b> (C210, C200…)</td><td>Adresse IP + compte de la caméra</td><td>oui (C210)</td></tr>
+<tr><td><b>RTSP / ONVIF</b> (toutes marques)</td><td>Adresse <code>rtsp://…</code> du fabricant, identifiant et mot de passe ; port ONVIF (souvent 80, 8000 ou 8899) pour une caméra motorisée</td><td>oui si la caméra a l'ONVIF PTZ</td></tr>
+<tr><td><b>MJPEG</b></td><td>Adresse <code>http://…</code> du flux ou d'une image</td><td>—</td></tr>
+<tr><td><b>Bambu Lab</b></td><td>Adresse IP et code d'accès de l'imprimante (mode LAN). P1S, P1P, A1, A1 mini : caméra JPEG ; X1C, X1E, H2D : flux RTSPS (expérimental)</td><td>—</td></tr>
+</table>
+<h4>Préparer une caméra Tapo</h4>
 <ol>
 <li>Dans l'appli Tapo, ouvrez la caméra puis <b>Paramètres › Paramètres avancés › Compte de la caméra</b>. Créez un identifiant et un mot de passe : ils sont différents de votre compte TP-Link.</li>
 <li>Dans la box, donnez une <b>adresse IP fixe</b> à la caméra.</li>
 </ol>
 <h4>Configurer</h4>
-<p>Dans <b>Caméras › Configurer</b>, pour chacun des 2 emplacements, saisissez un nom, l'adresse IP, l'identifiant et le mot de passe du compte de la caméra. <b>Tester</b> vérifie la connexion. Le réglage <b>Haute définition</b> utilise le flux 1 (2K) ; désactivé, l'appli prend le flux 2, plus léger, conseillé à distance.</p>
+<p>Dans <b>Caméras › Configurer</b>, pour chacun des 4 emplacements, choisissez le type puis saisissez un nom et les champs demandés (pour une Tapo : adresse IP, identifiant et mot de passe du compte de la caméra). <b>Tester</b> vérifie la connexion. Le réglage <b>Haute définition</b> utilise le flux 1 (2K) ; désactivé, l'appli prend le flux 2, plus léger, conseillé à distance.</p>
 <h4>Visualiser et orienter</h4>
 <ul>
 <li>Chaque caméra s'affiche dans une carte. <b>Agrandir</b> n'affiche qu'elle, et <b>HD/SD</b> change la qualité.</li>
-<li>Les flèches ▲ ▼ ◀ ▶ orientent la C210 par petits pas.</li>
+<li>Les flèches ▲ ▼ ◀ ▶ orientent la caméra motorisée (C210, caméra ONVIF PTZ) par petits pas.</li>
 <li><b>Mémoriser la position</b> enregistre l'orientation actuelle sous un nom, par exemple « Imprimante 1 ». Toucher ce nom ramène la caméra à cette position ; un appui long la supprime. Les positions sont enregistrées dans la caméra, comme celles de l'appli Tapo, qui apparaissent aussi ici.</li>
 </ul>
 ${tip('Pas d’image : vérifiez l’adresse IP et le compte de la caméra (pas le compte TP-Link). Les caméras Tapo n’acceptent qu’un petit nombre de spectateurs en local à la fois : fermez l’image dans l’appli Tapo si besoin.')}`,
@@ -544,13 +580,16 @@ ${tip('Pas d’image : vérifiez l’adresse IP et le compte de la caméra (pas 
     html: `
 <table class="htab">
 <tr><th>Réglage</th><th>Rôle</th></tr>
-<tr><td>Nom affiché</td><td>Distinguer les deux Centauri (« atelier », « bureau »…) dans le tableau de bord et les notifications.</td></tr>
+<tr><td>Modèle</td><td>Modèle de l'imprimante, toutes marques (6 emplacements). Une imprimante lancée depuis l'application est ajoutée automatiquement avec son modèle et ses identifiants.</td></tr>
+<tr><td>Nom affiché</td><td>Distinguer les imprimantes (« atelier », « bureau »…) dans le tableau de bord et les notifications.</td></tr>
 <tr><td>Adresse IP de l'imprimante</td><td>Laisser vide pour masquer l'imprimante.</td></tr>
-<tr><td>IP de la prise Tapo</td><td>Prise associée à l'imprimante.</td></tr>
+<tr><td>Identifiants</td><td>Bambu Lab : n° de série et code d'accès. Prusa : utilisateur et mot de passe PrusaLink ou clé API. UltiMaker : repris de l'appairage fait dans l'application.</td></tr>
+<tr><td>Prise connectée</td><td>Type (Tapo, Kasa, Shelly, Tasmota, Home Assistant) et adresse IP, ou entité Home Assistant.</td></tr>
 <tr><td>Extinction automatique</td><td>Voir <a href="#mon-tapo" data-topic="mon-tapo">@@mon-tapo@@</a>.</td></tr>
 <tr><td>URL caméra</td><td>À remplir seulement si l'adresse par défaut ne fonctionne pas (ex. K1 rootée : <code>http://IP:4408/webcam/?action=stream</code>).</td></tr>
-<tr><td>E-mail / mot de passe Tapo</td><td>Identifiants du compte Tapo, gardés sur le téléphone uniquement.</td></tr>
-<tr><td>Surveillance en arrière-plan</td><td>Pendant une impression lancée depuis l'application (ou vue en cours dans Surveiller), garde la liaison avec l'imprimante écran éteint pour les alertes et l'extinction automatique. Une notification « SVG2Print : impression en cours » l'indique ; elle s'arrête seule à la fin de l'impression et après l'extinction. Elle reste toujours active, même désactivée, quand une coupure de prise Tapo est prévue, pour que l'extinction se fasse. Application quittée sans impression en cours : plus aucune connexion aux imprimantes.</td></tr>
+<tr><td>E-mail / mot de passe Tapo</td><td>Identifiants du compte Tapo, gardés sur le téléphone uniquement (chiffrés).</td></tr>
+<tr><td>Home Assistant</td><td>Adresse (ex. <code>http://192.168.1.10:8123</code>) et jeton d'accès longue durée, pour les prises Home Assistant.</td></tr>
+<tr><td>Surveillance en arrière-plan</td><td>Pendant une impression lancée depuis l'application (ou vue en cours dans Surveiller), garde la liaison avec l'imprimante écran éteint pour les alertes et l'extinction automatique. Une notification « SVG2Print : impression en cours » l'indique ; elle s'arrête seule à la fin de l'impression et après l'extinction. Elle reste toujours active, même désactivée, quand une coupure de prise est prévue, pour que l'extinction se fasse. Application quittée sans impression en cours : plus aucune connexion aux imprimantes.</td></tr>
 </table>
 ${tip('Pour les alertes écran éteint : Paramètres Android › Applis › SVG2Print › Batterie → Non restreinte.')}`,
   },
@@ -617,6 +656,11 @@ ${warn('Ne jamais ouvrir dans la box (NAT/PAT, DMZ) les ports des imprimantes ou
 <tr><td>Impression lancée avec le mauvais filament (CANVAS)</td><td>Cocher <i>Multifilament CANVAS</i> (Modèle 3D) ou <i>Plaque et motif de couleurs différentes</i> (Relief SVG) et choisir l'emplacement : sinon la Centauri prend le dernier filament utilisé.</td></tr>
 <tr><td>« L'emplacement N du CANVAS est vide »</td><td>Charger le filament dans cet emplacement, ou choisir un autre emplacement pour l'objet.</td></tr>
 <tr><td>Prise Tapo « HTTP 403 »</td><td>Activer <i>Compatibilité tierce</i> dans l'appli Tapo.</td></tr>
+<tr><td>Bambu Lab : « code d’accès refusé » ou pas de réponse au port 8883</td><td>Activer le <i>mode LAN</i> et le <i>mode développeur</i> sur l'imprimante, recopier le code d'accès affiché (il change si le mode LAN est désactivé puis réactivé).</td></tr>
+<tr><td>Prusa : « accès refusé »</td><td>Utilisateur « maker » et mot de passe PrusaLink de l'écran de l'imprimante (pas celui de Prusa Connect), ou une clé API.</td></tr>
+<tr><td>UltiMaker : « appairez l’imprimante »</td><td>Toucher <i>Appairer</i> puis accepter la demande sur l'écran de l'imprimante dans les 2 minutes.</td></tr>
+<tr><td>Creality : « connexion impossible au port 9999 »</td><td>Firmware d'origine requis ; sur une imprimante rootée, saisir le port Moonraker (7125 ou 4408).</td></tr>
+<tr><td>Prise Shelly « accès refusé »</td><td>Désactiver l'authentification de la prise dans son interface web.</td></tr>
 <tr><td>Pas d'alerte écran éteint</td><td>Batterie « Non restreinte », surveillance en arrière-plan activée, notifications autorisées.</td></tr>
 <tr><td>Mise à jour Android impossible</td><td>Seulement depuis une très ancienne version signée autrement : désinstaller une fois, puis réinstaller.</td></tr>
 </table>`,

@@ -1,14 +1,16 @@
 // Profils imprimantes + réglages filament optimisés par défaut (voir materials.js).
-import { materialProfile } from './materials.js';
+import { materialProfile, setPrinterLike } from './materials.js';
+import { CATALOG } from './catalog.js';
 // Sources : profils machine OrcaSlicer (Elegoo Centauri Carbon 0.4, Creality K1 0.4),
 // fiche eSUN PETG+HS (buse 230–260 °C, plateau 70–90 °C, ventilateur, 40–300 mm/s).
 
 export const PRINTERS = {
   cc: {
     id: 'cc',
+    brand: 'elegoo', like: 'cc', filament: 1.75, flavor: 'marlin', canvas: true, camera: 'sdcp',
     name: 'Elegoo Centauri Carbon',
     bed: { x: 256, y: 256, z: 256 },
-    protocol: 'sdcp', // WebSocket :3030 + upload HTTP :80
+    proto: 'sdcp', // WebSocket :3030 + upload HTTP :80
     defaultPorts: { ws: 3030, upload: 80 },
     thumbnails: [[144, 144]],
     layerStats: true,
@@ -85,10 +87,12 @@ M84`,
   },
   k1: {
     id: 'k1',
+    brand: 'creality', like: 'k1', filament: 1.75, flavor: 'marlin', camera: 'creality',
     name: 'Creality K1 / K1C',
     bed: { x: 220, y: 220, z: 250 },
-    protocol: 'moonraker', // API Moonraker (7125 ; 4408/4409 si mod)
-    defaultPorts: { http: 7125 },
+    // Creality OS d'origine (HTTP :80 + WebSocket :9999) ; Moonraker (7125) si un port est saisi (K1 rooté)
+    proto: 'creality',
+    defaultPorts: {},
     thumbnails: [[96, 96], [300, 300]],
     layerStats: false,
     retract: { length: 0.8, speed: 40, zhop: 0.4 },
@@ -108,9 +112,24 @@ G1 Z1 F600
   },
 };
 
+for (const m of CATALOG) PRINTERS[m.id] = m;
+// Filaments : tables de vitesses du profil le plus proche pour les imprimantes du catalogue
+setPrinterLike((id) => PRINTERS[id]?.like || 'cc');
+/** Liste des modèles groupés par marque, pour les sélecteurs. */
+export function printerOptions(selected) {
+  const groups = {};
+  for (const P of Object.values(PRINTERS)) (groups[P.brand] = groups[P.brand] || []).push(P);
+  const names = { elegoo: 'Elegoo', creality: 'Creality', bambu: 'Bambu Lab', prusa: 'Prusa', ultimaker: 'UltiMaker' };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return Object.entries(names).filter(([b]) => groups[b]).map(([b, n]) => `<optgroup label="${n}">${groups[b]
+    .map((P) => `<option value="${P.id}"${P.id === selected ? ' selected' : ''}>${esc(P.name.replace(/^(Elegoo|Creality) /, ''))}${P.experimental ? ' (expérimental)' : ''}</option>`).join('')}</optgroup>`).join('');
+}
+export const printerLabel = (id) => { const P = PRINTERS[id]; if (!P) return id; const b = { elegoo: 'Elegoo', creality: 'Creality', bambu: 'Bambu Lab', prusa: 'Prusa', ultimaker: 'UltiMaker' }[P.brand] || ''; return P.name.startsWith(b) ? P.name : `${b} ${P.name}`; };
+
 // Réglages filament par défaut : eSUN PETG+HS, ou la matière demandée (pla_hs, petg_hs, tpu, nylon)
 export function defaultFilament(printerId, matId = 'petg_hs') {
-  return materialProfile(matId, printerId, PRINTERS[printerId].retract);
+  const f = materialProfile(matId, printerId, PRINTERS[printerId].retract);
+  return PRINTERS[printerId].filament ? { ...f, diameter: PRINTERS[printerId].filament } : f;
 }
 
 export function defaultPrint(printerId) {

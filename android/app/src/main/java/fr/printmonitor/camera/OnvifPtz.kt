@@ -17,13 +17,25 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 /**
- * Orientation des caméras Tapo motorisées (C210…) par ONVIF, port 2020, en local.
+ * Orientation des caméras motorisées par ONVIF, en local : Tapo (C210…, port 2020) ou toute caméra ONVIF
+ * (adresses des services lues par GetCapabilities).
  * Authentification WS-Security (UsernameToken, mot de passe condensé) avec le compte de la caméra.
  */
 class OnvifPtz(private val cam: TapoCam) {
     private val http = OkHttpClient.Builder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(6, TimeUnit.SECONDS).build()
-    private val url = "http://${cam.ip.trim()}:2020/onvif/service"
+    private val deviceUrl = if (cam.type == CamType.TAPO) "http://${cam.ip.trim()}:2020/onvif/service" else "http://${cam.host}:${cam.onvifPort}/onvif/device_service"
+    private var mediaUrl: String? = if (cam.type == CamType.TAPO) deviceUrl else null
+    private var ptzUrl: String? = if (cam.type == CamType.TAPO) deviceUrl else null
     private var profile: String? = null
+
+    /** Caméra ONVIF générique : adresses des services Media et PTZ. */
+    private suspend fun services() {
+        if (mediaUrl != null && ptzUrl != null) return
+        val t = call("<tds:GetCapabilities xmlns:tds=\"http://www.onvif.org/ver10/device/wsdl\"><tds:Category>All</tds:Category></tds:GetCapabilities>", deviceUrl)
+        fun xaddr(sec: String) = Regex("<[^>]*$sec>.*?XAddr>([^<]+)<", RegexOption.DOT_MATCHES_ALL).find(t)?.groupValues?.get(1)?.trim()
+        mediaUrl = xaddr("Media") ?: deviceUrl
+        ptzUrl = xaddr("PTZ") ?: throw OnvifError("cette caméra n'a pas d'orientation motorisée (PTZ)")
+    }
 
     class OnvifError(msg: String) : Exception(msg)
 
@@ -39,7 +51,9 @@ class OnvifPtz(private val cam: TapoCam) {
 
     private fun xml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    private suspend fun call(body: String): String = withContext(Dispatchers.IO) {
+    private suspend fun ptz(body: String): String { services(); return call(body, ptzUrl!!) }
+
+    private suspend fun call(body: String, url: String): String = withContext(Dispatchers.IO) {
         val env = """<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">${security()}<s:Body>$body</s:Body></s:Envelope>"""
         val req = Request.Builder().url(url).post(env.toRequestBody("application/soap+xml; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { r ->
@@ -57,7 +71,8 @@ class OnvifPtz(private val cam: TapoCam) {
     }
 
     private suspend fun token(): String = profile ?: run {
-        val t = call("<trt:GetProfiles/>")
+        services()
+        val t = call("<trt:GetProfiles/>", mediaUrl!!)
         (Regex("""Profiles[^>]*token="([^"]+)"""").find(t)?.groupValues?.get(1) ?: throw OnvifError("aucun profil vidéo"))
             .also { profile = it }
     }
@@ -66,18 +81,18 @@ class OnvifPtz(private val cam: TapoCam) {
     suspend fun nudge(dx: Float, dy: Float) {
         val tk = token()
         try {
-            call("""<tptz:RelativeMove><tptz:ProfileToken>$tk</tptz:ProfileToken><tptz:Translation><tt:PanTilt x="${dx * 0.1f}" y="${dy * 0.1f}"/></tptz:Translation></tptz:RelativeMove>""")
+            ptz("""<tptz:RelativeMove><tptz:ProfileToken>$tk</tptz:ProfileToken><tptz:Translation><tt:PanTilt x="${dx * 0.1f}" y="${dy * 0.1f}"/></tptz:Translation></tptz:RelativeMove>""")
         } catch (e: OnvifError) {
             // Certains firmwares n'acceptent que le mouvement continu : on bouge un court instant puis on arrête
-            call("""<tptz:ContinuousMove><tptz:ProfileToken>$tk</tptz:ProfileToken><tptz:Velocity><tt:PanTilt x="${dx * 0.5f}" y="${dy * 0.5f}"/></tptz:Velocity></tptz:ContinuousMove>""")
+            ptz("""<tptz:ContinuousMove><tptz:ProfileToken>$tk</tptz:ProfileToken><tptz:Velocity><tt:PanTilt x="${dx * 0.5f}" y="${dy * 0.5f}"/></tptz:Velocity></tptz:ContinuousMove>""")
             delay(350)
-            call("""<tptz:Stop><tptz:ProfileToken>$tk</tptz:ProfileToken><tptz:PanTilt>true</tptz:PanTilt></tptz:Stop>""")
+            ptz("""<tptz:Stop><tptz:ProfileToken>$tk</tptz:ProfileToken><tptz:PanTilt>true</tptz:PanTilt></tptz:Stop>""")
         }
     }
 
     /** Positions mémorisées dans la caméra (les mêmes que dans l'appli Tapo). */
     suspend fun presets(): List<Preset> {
-        val t = call("<tptz:GetPresets><tptz:ProfileToken>${token()}</tptz:ProfileToken></tptz:GetPresets>")
+        val t = ptz("<tptz:GetPresets><tptz:ProfileToken>${token()}</tptz:ProfileToken></tptz:GetPresets>")
         return Regex("""Preset[^>]*token="([^"]+)"[^>]*>(.*?)</[^>]*Preset>""", RegexOption.DOT_MATCHES_ALL).findAll(t).map { m ->
             val name = Regex("""Name>([^<]*)<""").find(m.groupValues[2])?.groupValues?.get(1) ?: m.groupValues[1]
             Preset(m.groupValues[1], name)
@@ -85,17 +100,17 @@ class OnvifPtz(private val cam: TapoCam) {
     }
 
     suspend fun goTo(p: Preset) {
-        call("<tptz:GotoPreset><tptz:ProfileToken>${token()}</tptz:ProfileToken><tptz:PresetToken>${xml(p.token)}</tptz:PresetToken></tptz:GotoPreset>")
+        ptz("<tptz:GotoPreset><tptz:ProfileToken>${token()}</tptz:ProfileToken><tptz:PresetToken>${xml(p.token)}</tptz:PresetToken></tptz:GotoPreset>")
     }
 
     /** Mémorise la position actuelle sous ce nom ; renvoie la position créée. */
     suspend fun save(name: String): Preset {
-        val t = call("<tptz:SetPreset><tptz:ProfileToken>${token()}</tptz:ProfileToken><tptz:PresetName>${xml(name)}</tptz:PresetName></tptz:SetPreset>")
+        val t = ptz("<tptz:SetPreset><tptz:ProfileToken>${token()}</tptz:ProfileToken><tptz:PresetName>${xml(name)}</tptz:PresetName></tptz:SetPreset>")
         val tok = Regex("""PresetToken>([^<]+)<""").find(t)?.groupValues?.get(1) ?: throw OnvifError("position non enregistrée")
         return Preset(tok, name)
     }
 
     suspend fun remove(p: Preset) {
-        call("<tptz:RemovePreset><tptz:ProfileToken>${token()}</tptz:ProfileToken><tptz:PresetToken>${xml(p.token)}</tptz:PresetToken></tptz:RemovePreset>")
+        ptz("<tptz:RemovePreset><tptz:ProfileToken>${token()}</tptz:ProfileToken><tptz:PresetToken>${xml(p.token)}</tptz:PresetToken></tptz:RemovePreset>")
     }
 }

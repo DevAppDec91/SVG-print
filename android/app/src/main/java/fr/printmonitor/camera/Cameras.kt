@@ -6,12 +6,29 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Type de caméra. */
+enum class CamType(val label: String) {
+    TAPO("Tapo (C210, C200…)"),
+    RTSP("Caméra RTSP / ONVIF (toutes marques)"),
+    MJPEG("Flux MJPEG ou image (URL)"),
+    BAMBU("Caméra d'une Bambu Lab"),
+}
+
 /**
- * Caméra Tapo (C210, C200…) vue en local : flux RTSP et orientation ONVIF.
- * Le compte est le « compte de la caméra » créé dans l'appli Tapo (Paramètres avancés),
- * pas le compte TP-Link.
+ * Caméra vue en local.
+ *  - Tapo : flux RTSP et orientation ONVIF (port 2020) ; compte = « compte de la caméra » créé dans l'appli Tapo.
+ *  - RTSP/ONVIF : adresse rtsp:// complète ; orientation si un port ONVIF est indiqué (80, 8000, 8899…).
+ *  - MJPEG : adresse http:// du flux (ou d'une image rafraîchie).
+ *  - Bambu Lab : P1/A1 en JPEG (port 6000), X1/H2D en RTSPS (port 322) ; mot de passe = code d'accès.
  */
 data class TapoCam(
+    val type: CamType = CamType.TAPO,
+    /** RTSP / MJPEG : adresse du flux */
+    val url: String = "",
+    /** RTSP/ONVIF : port ONVIF (0 = pas d'orientation) */
+    val onvifPort: Int = 0,
+    /** Bambu Lab : true = X1/H2D (RTSPS), false = P1/A1 (JPEG port 6000) */
+    val bambuRtsps: Boolean = false,
     val name: String = "",
     val ip: String = "",
     val user: String = "",
@@ -21,19 +38,34 @@ data class TapoCam(
     /** Positions mémorisées côté application (numéro de preset ONVIF → nom) */
     val presets: List<Preset> = emptyList(),
 ) {
-    val configured get() = ip.isNotBlank() && user.isNotBlank()
-    fun displayName(i: Int) = name.ifBlank { "Caméra ${i + 1}" }
-    fun rtspUrl(): String {
-        fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-        return "rtsp://${enc(user)}:${enc(password)}@${ip.trim()}:554/${if (hd) "stream1" else "stream2"}"
+    val configured get() = when (type) {
+        CamType.TAPO -> ip.isNotBlank() && user.isNotBlank()
+        CamType.RTSP, CamType.MJPEG -> url.isNotBlank()
+        CamType.BAMBU -> ip.isNotBlank() && password.isNotBlank()
     }
+    /** Orientation motorisée possible (ONVIF) */
+    val hasPtz get() = type == CamType.TAPO || (type == CamType.RTSP && onvifPort > 0 && user.isNotBlank())
+    /** Adresse de la caméra (Tapo, Bambu) ou hôte de l'URL RTSP */
+    val host get() = if (type == CamType.RTSP) url.substringAfter("://").substringAfterLast('@').substringBefore('/').substringBefore(':') else ip.trim()
+    fun displayName(i: Int) = name.ifBlank { "Caméra ${i + 1}" }
+    private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    fun rtspUrl(): String = when (type) {
+        CamType.RTSP -> if (user.isNotBlank() && !url.substringAfter("://").substringBefore('/').contains('@'))
+            url.trim().replaceFirst("://", "://${enc(user)}:${enc(password)}@") else url.trim()
+        // X1/H2D : RTSP chiffré (TLS) ; le lecteur ouvre la connexion TLS lui-même
+        CamType.BAMBU -> "rtsp://bblp:${enc(password)}@${ip.trim()}:322/streaming/live/1"
+        else -> "rtsp://${enc(user)}:${enc(password)}@${ip.trim()}:554/${if (hd) "stream1" else "stream2"}"
+    }
+    /** Flux MJPEG à afficher (MJPEG et Bambu P1/A1) */
+    fun mjpegUrl(): String = if (type == CamType.BAMBU) "bambu://bblp:${enc(password)}@${ip.trim()}" else url.trim()
+    val usesRtsp get() = type == CamType.TAPO || type == CamType.RTSP || (type == CamType.BAMBU && bambuRtsps)
 }
 
 data class Preset(val token: String, val name: String)
 
-/** Deux emplacements de caméra, enregistrés dans les préférences. */
+/** Quatre emplacements de caméra, enregistrés dans les préférences. */
 object CameraStore {
-    const val SLOTS = 2
+    const val SLOTS = 4
     private const val PREFS = "printmonitor.cameras"
     private val _cams = MutableStateFlow(List(SLOTS) { TapoCam() })
     val cams: StateFlow<List<TapoCam>> = _cams
@@ -46,6 +78,8 @@ object CameraStore {
                 val o = a.optJSONObject(i) ?: JSONObject()
                 val pa = o.optJSONArray("presets") ?: JSONArray()
                 TapoCam(
+                    type = runCatching { CamType.valueOf(o.optString("type", "TAPO")) }.getOrDefault(CamType.TAPO),
+                    url = o.optString("url"), onvifPort = o.optInt("onvifPort", 0), bambuRtsps = o.optBoolean("bambuRtsps", false),
                     name = o.optString("name"), ip = o.optString("ip"), user = o.optString("user"),
                     password = fr.printmonitor.data.SecretBox.decrypt(o.optString("password")), hd = o.optBoolean("hd", false),
                     presets = List(pa.length()) { k -> pa.getJSONObject(k).let { Preset(it.optString("token"), it.optString("name")) } },
@@ -62,6 +96,7 @@ object CameraStore {
         val a = JSONArray()
         list.take(SLOTS).forEach { c ->
             a.put(JSONObject().apply {
+                put("type", c.type.name); put("url", c.url.trim()); put("onvifPort", c.onvifPort); put("bambuRtsps", c.bambuRtsps)
                 put("name", c.name.trim()); put("ip", fr.printmonitor.data.sanitizeHost(c.ip)); put("user", c.user.trim())
                 put("password", fr.printmonitor.data.SecretBox.encrypt(c.password)); put("hd", c.hd)
                 put("presets", JSONArray().apply { c.presets.forEach { p -> put(JSONObject().put("token", p.token).put("name", p.name)) } })

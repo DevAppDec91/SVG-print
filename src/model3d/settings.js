@@ -118,7 +118,7 @@ export function buildCura(job, tools, meshes, extra) {
     const fullFanLayer = (f.fanFirstLayers || 0) + 1;
     return {
       extruder_nr: i,
-      material_diameter: 1.75,
+      material_diameter: P.filament || 1.75,
       material_print_temperature: f.nozzle,
       material_print_temperature_layer_0: f.nozzleFirst,
       material_initial_print_temperature: f.nozzle,
@@ -157,7 +157,7 @@ export function buildCura(job, tools, meshes, extra) {
     metadata: { visible: false, machine_extruder_trains: Object.fromEntries(tools.map((_, i) => [String(i), `extruder-${i}`])) },
     overrides: {
       machine_name: { default_value: P.name },
-      machine_gcode_flavor: { default_value: 'RepRap (Marlin/Sprinter)' },
+      machine_gcode_flavor: { default_value: P.flavor === 'griffin' ? 'Griffin' : 'RepRap (Marlin/Sprinter)' },
       machine_start_gcode: { default_value: extra.startGcode },
       machine_end_gcode: { default_value: extra.endGcode },
       machine_extruder_count: { default_value: tools.length },
@@ -167,7 +167,7 @@ export function buildCura(job, tools, meshes, extra) {
   const extruders = tools.map((_, i) => ({
     version: 2, name: `Extrudeur ${i + 1}`, inherits: 'fdmextruder',
     metadata: { machine: 'svg2print', position: String(i) },
-    overrides: { extruder_nr: { default_value: i, maximum_value: String(tools.length - 1) }, machine_nozzle_size: { default_value: 0.4 }, material_diameter: { default_value: 1.75 } },
+    overrides: { extruder_nr: { default_value: i, maximum_value: String(tools.length - 1) }, machine_nozzle_size: { default_value: 0.4 }, material_diameter: { default_value: P.filament || 1.75 } },
   }));
 
   const val = (v) => (typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v));

@@ -49,7 +49,7 @@ app.whenReady().then(async () => {
     await run(`localStorage.clear();`); wc.reload(); await wait(2500);
 
     await run(`document.querySelector('.tabs [data-tab="model"]').click();`);
-    await run(`document.querySelector('#m3PrinterSeg [data-printer="k1"]').click();`);
+    await run(`(() => { const s = document.querySelector('#m3PrinterSeg'); s.value = 'k1'; s.dispatchEvent(new Event('change', { bubbles: true })); })();`);
     const setHost = (h) => run(`const s = document.querySelector('#printView'); const h = s.querySelector('[data-k="host"]'); h.value = '${h}'; h.dispatchEvent(new Event('change', {bubbles:true}));
       const p = s.querySelector('[data-k="port"]'); p.value = '17131'; p.dispatchEvent(new Event('change', {bubbles:true}));`);
     const load = (name, stl) => run(`const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(stl)}], '${name}'));

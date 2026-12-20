@@ -1,9 +1,12 @@
 // Téléversement + lancement d'impression.
-// Creality K1/K1C : API Moonraker  (POST /server/files/upload, print=true)
+// Klipper / Moonraker (Neptune 4, K1 rooté) : POST /server/files/upload puis /printer/print/start
+// Autres marques (Creality OS, PrusaLink, UltiMaker, Bambu Lab) : voir protocols.js
 // Elegoo Centauri Carbon : SDCP v3 (upload HTTP par blocs de 1 Mio + MD5, puis Cmd 128 via WebSocket :3030)
 import { http, buildMultipart, uuidHex, platform, throwIfCancelled, sleep } from './transport.js';
 import { md5 } from './md5.js';
 import { checkHost } from './host.js';
+import { PRINTERS } from '../core/profiles.js';
+import { crealitySend, crealityStatus, prusaSend, prusaStatus, ultimakerSend, ultimakerStatus, ultimakerPair, bambuSend, bambuStatus } from './protocols.js';
 
 const enc = new TextEncoder();
 
@@ -340,9 +343,31 @@ export async function ccSend({ host, mainboardId, filename, gcode, start, autoLe
   } finally { s.close(); }
 }
 
+// Choix du protocole selon le modèle (catalogue) : chaque marque a sa façon d'envoyer et de lancer
 export async function sendToPrinter(printerId, opts) {
-  return printerId === 'k1' ? k1Send(opts) : ccSend(opts);
+  const P = PRINTERS[printerId] || PRINTERS.cc;
+  const creds = opts.creds || {};
+  switch (P.proto) {
+    case 'sdcp': return ccSend(opts);
+    case 'moonraker': return k1Send(opts);
+    // Creality OS d'origine ; un port saisi = Moonraker (K1 rooté / Creality Helper Script)
+    case 'creality': return opts.port ? k1Send(opts) : crealitySend({ ...opts, model: printerId });
+    case 'prusalink': return prusaSend({ ...opts, creds });
+    case 'ultimaker': return ultimakerSend({ ...opts, creds });
+    case 'bambu': return bambuSend({ ...opts, creds });
+    default: throw new Error(`Protocole inconnu : ${P.proto}`);
+  }
 }
 export async function testPrinter(printerId, net, log) {
-  return printerId === 'k1' ? k1Status(net.host, net.port, log) : ccStatus(net.host, net.mainboardId, log);
+  const P = PRINTERS[printerId] || PRINTERS.cc;
+  switch (P.proto) {
+    case 'sdcp': return ccStatus(net.host, net.mainboardId, log);
+    case 'moonraker': return k1Status(net.host, net.port, log);
+    case 'creality': return net.port ? k1Status(net.host, net.port, log) : crealityStatus(net.host, log);
+    case 'prusalink': return prusaStatus(net.host, net, log);
+    case 'ultimaker': return ultimakerStatus(net.host, net, log);
+    case 'bambu': return bambuStatus(net.host, net, log);
+    default: throw new Error(`Protocole inconnu : ${P.proto}`);
+  }
 }
+export { ultimakerPair };

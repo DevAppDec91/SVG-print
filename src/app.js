@@ -1,8 +1,9 @@
 import { parseSVG, bounds, SCALE } from './core/svg.js';
 import { transformPattern, makePlate, clampRelief } from './core/slicer.js';
 import { slice as sliceSync, fmtTime } from './core/gcode.js';
-import { PRINTERS, defaultFilament, defaultPrint } from './core/profiles.js';
-import { sendToPrinter, testPrinter, ccCanvas, canvasSlotMap } from './net/printers.js';
+import { PRINTERS, defaultFilament, defaultPrint, printerOptions, printerLabel as modelLabel } from './core/profiles.js';
+import { PROTOCOLS } from './core/catalog.js';
+import { sendToPrinter, testPrinter, ccCanvas, canvasSlotMap, ultimakerPair } from './net/printers.js';
 import { createSendQueue } from './core/sendjobs.js';
 import { initCanvasUI } from './core/canvas-ui.js';
 import { initCalibUI } from './core/calib-ui.js';
@@ -20,6 +21,7 @@ import { platform, throwIfCancelled } from './net/transport.js';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 const STORE = 'svg2print.v1';
+const CRED_KEYS = ['serial', 'accessCode', 'user', 'password', 'apiKey', 'umId', 'umKey'];
 
 // ---------------- État ----------------
 const PART_KEYS = ['plateThickness', 'reliefHeight', 'plateShape', 'plateMargin', 'plateRadius'];
@@ -29,12 +31,26 @@ function freshState() {
     printer: 'cc',
     xf: { mode: 'auto', strokeWidth: 0, whiteIsEmpty: true, rotation: 0, mirrorX: false, mirrorY: false, scale: 1 },
     part: Object.fromEntries(PART_KEYS.map((k) => [k, dp[k]]).concat([['polarity', 'positive']])),
-    net: { cc: { host: '', mainboardId: '' }, k1: { host: '', port: '' } },
+    net: { cc: freshNet('cc'), k1: freshNet('k1') },
     fil: { cc: defaultFilament('cc'), k1: defaultFilament('k1') },
     print: { cc: stripPart(defaultPrint('cc')), k1: stripPart(defaultPrint('k1')) },
     autoLevel: true, startAfter: true,
     canvasSvg: { on: false, plateSlot: 0, reliefSlot: 1, reliefMat: 'pla_hs', plateColor: '#F2F2F2', reliefColor: '#202020' },
   };
+}
+// Réglages par modèle d'imprimante : créés à la première utilisation d'un modèle du catalogue
+function freshNet(id) { return { host: '', port: '', mainboardId: '' }; }
+function lazyPerPrinter(obj, make) {
+  return new Proxy(obj, {
+    get(t, k) { if (typeof k === 'string' && !(k in t) && PRINTERS[k]) t[k] = make(k); return t[k]; },
+  });
+}
+function perPrinterState(st) {
+  st.net = lazyPerPrinter(st.net, freshNet);
+  st.fil = lazyPerPrinter(st.fil, (k) => defaultFilament(k));
+  st.print = lazyPerPrinter(st.print, (k) => stripPart(defaultPrint(k)));
+  if (!PRINTERS[st.printer]) st.printer = 'cc';
+  return st;
 }
 function stripPart(p) { const o = { ...p }; PART_KEYS.concat('polarity').forEach((k) => delete o[k]); return o; }
 let state = freshState();
@@ -43,22 +59,36 @@ try {
   if (saved && saved.fil) {
     const f = freshState();
     state = { ...f, ...saved, xf: { ...f.xf, ...saved.xf, scale: 1, rotation: 0, mirrorX: false, mirrorY: false }, part: { ...f.part, ...saved.part },
-      net: { cc: { ...f.net.cc, ...saved.net?.cc }, k1: { ...f.net.k1, ...saved.net?.k1 } },
-      fil: { cc: { ...f.fil.cc, ...saved.fil?.cc }, k1: { ...f.fil.k1, ...saved.fil?.k1 } },
-      print: { cc: { ...f.print.cc, ...saved.print?.cc }, k1: { ...f.print.k1, ...saved.print?.k1 } },
+      net: mergeEach(f.net, saved.net, freshNet), fil: mergeEach(f.fil, saved.fil, (k) => defaultFilament(k)),
+      print: mergeEach(f.print, saved.print, (k) => stripPart(defaultPrint(k))),
       canvasSvg: { ...f.canvasSvg, ...saved.canvasSvg } };
-    for (const k of ['cc', 'k1']) if (!state.fil[k].material) state.fil[k] = { ...defaultFilament(k), ...state.fil[k], material: 'petg_hs', type: 'PETG' };
+    for (const k of Object.keys(state.fil)) if (!state.fil[k].material) state.fil[k] = { ...defaultFilament(k), ...state.fil[k], material: 'petg_hs', type: 'PETG' };
   }
 } catch {}
+function mergeEach(fresh, saved, make) {
+  const out = { ...fresh };
+  for (const [k, v] of Object.entries(saved || {})) if (PRINTERS[k]) out[k] = { ...(fresh[k] || make(k)), ...v };
+  return out;
+}
+state = perPrinterState(state);
 state.part.reliefHeight = clampRelief(state.part.reliefHeight);
-for (const k of ['cc', 'k1']) if (state.net?.[k]?.host) state.net[k].host = cleanHost(state.net[k].host);
+for (const k of Object.keys(state.net)) if (state.net?.[k]?.host) state.net[k].host = cleanHost(state.net[k].host);
 const save = () => {
   // Identifiant carte mère mémorisé par adresse (deux Centauri Carbon)
   const cc = state.net.cc;
   if (cc.host && cc.mainboardId) { state.mbByIp = state.mbByIp || {}; state.mbByIp[cc.host] = cc.mainboardId; }
+  // Identifiants (Bambu Lab, PrusaLink, UltiMaker) mémorisés par adresse : retrouvés en choisissant l'imprimante
+  const n = state.net[state.printer];
+  const cr = credsOf(n);
+  if (n.host && Object.keys(cr).length) { state.credsByIp = state.credsByIp || {}; state.credsByIp[n.host] = cr; }
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
 };
 
+function credsOf(n) {
+  const o = {};
+  for (const k of CRED_KEYS) if (n[k]) o[k] = n[k];
+  return o;
+}
 let svgText = null, svgName = 'motif', raw = null, baseSize = null;
 let pattern = [], plate = [];
 let sliced = null, view = 'model', zoomPart = true, layerIdx = 0;
@@ -86,24 +116,26 @@ function fillForm() {
     if (el.type === 'checkbox') el.checked = !!v;
     else el.value = v ?? '';
   }
-  $$('#printerSeg button').forEach((b) => b.classList.toggle('on', b.dataset.printer === state.printer));
+  for (const s of $$('.printerModelSel')) s.value = state.printer;
+  renderCredBoxes();
   $$('#polaritySeg button').forEach((b) => b.classList.toggle('on', b.dataset.pol === state.part.polarity));
   $$('#reliefChips button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.relief - state.part.reliefHeight) < 1e-6));
   $('#mirrorX').setAttribute('aria-pressed', state.xf.mirrorX);
   $('#mirrorY').setAttribute('aria-pressed', state.xf.mirrorY);
   const P = PRINTERS[state.printer];
-  $('#pill').textContent = `${P.name.replace(/^\S+ /, '')} · ${P.bed.x}×${P.bed.y}`;
-  $('#portField').hidden = state.printer !== 'k1';
-  $('#mbField').hidden = state.printer !== 'cc';
-  $('#levelRow').hidden = state.printer !== 'cc';
-  $('#discoverBtn').hidden = !(state.printer === 'cc' && platform() !== 'web');
+  $('#pill').textContent = `${P.name.replace(/^(Elegoo|Creality) /, '')} · ${P.bed.x}×${P.bed.y}`;
+  $('#portField').hidden = !(P.proto === 'moonraker' || P.proto === 'creality');
+  $('#portField').firstChild.textContent = P.proto === 'creality' ? 'Port Moonraker (vide = Creality OS d’origine)' : 'Port Moonraker';
+  $('#mbField').hidden = P.proto !== 'sdcp';
+  $('#levelRow').hidden = !(P.proto === 'sdcp' || P.proto === 'bambu');
+  $('#discoverBtn').hidden = !(P.proto === 'sdcp' && platform() !== 'web');
   $('#startChk').checked = state.startAfter;
   $('#levelChk').checked = state.autoLevel;
   if (svgPick) svgPick.set(state.fil[state.printer].material || 'petg_hs');
   const cs = state.canvasSvg;
-  $('#svgCanvasRow').hidden = state.printer !== 'cc';
-  $('#svgCanvasOn').checked = cs.on && state.printer === 'cc';
-  $('#svgCanvasBox').hidden = !(cs.on && state.printer === 'cc');
+  $('#svgCanvasRow').hidden = !P.canvas;
+  $('#svgCanvasOn').checked = cs.on && !!P.canvas;
+  $('#svgCanvasBox').hidden = !(cs.on && P.canvas);
   $('#svgPlateSlot').value = String(cs.plateSlot); $('#svgReliefSlot').value = String(cs.reliefSlot);
   if (reliefPick) reliefPick.set(cs.reliefMat); $('#svgPlateColor').value = cs.plateColor; $('#svgReliefColor').value = cs.reliefColor;
   const f = state.fil[state.printer];
@@ -129,6 +161,11 @@ function onField(e) {
     el.value = c;
   }
   obj[el.dataset.k] = v;
+  if (el.dataset.g === 'net') {
+    // Même champ dans les deux onglets ; nouvelle adresse : identifiants déjà connus pour celle-ci
+    for (const i of document.querySelectorAll(`[data-g="net"][data-k="${el.dataset.k}"]`)) if (i !== el) i.value = v;
+    if (el.dataset.k === 'host' && state.credsByIp && state.credsByIp[v]) { Object.assign(obj, state.credsByIp[v]); fillForm(); }
+  }
   save();
   if (el.dataset.g === 'xf' && ['mode', 'strokeWidth', 'whiteIsEmpty'].includes(el.dataset.k)) reparse();
   else if (el.dataset.g === 'xf' || el.dataset.g === 'part') { if (el.dataset.k === 'reliefHeight') fillForm(); rebuild(); }
@@ -268,9 +305,46 @@ $('#fitBtn').addEventListener('click', () => {
 $('#origBtn').addEventListener('click', () => { state.xf.scale = 1; reparse(); });
 
 // ---------------- Imprimante / polarité ----------------
-$('#printerSeg').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  setPrinter(b.dataset.printer); $('#connState').textContent = '';
+// Choix du modèle (liste groupée par marque, commune aux onglets Relief SVG et Modèle 3D)
+for (const s of $$('.printerModelSel')) {
+  s.innerHTML = printerOptions(state.printer);
+  s.addEventListener('change', () => { setPrinter(s.value); for (const c of $$('.conn')) { c.className = 'conn'; c.textContent = ''; } });
+}
+// Identifiants selon le protocole : Bambu Lab (n° de série + code d'accès), PrusaLink, UltiMaker (appairage)
+function credBoxHtml() {
+  return `<div class="cred-box" data-proto-box="bambu">
+      <p class="hint">Bambu Lab : activez sur l’imprimante le <b>mode LAN</b> et le <b>mode développeur</b> (Réglages › Réseau). Le code d’accès et le n° de série s’y trouvent.</p>
+      <div class="grid2"><label class="field">N° de série<input type="text" data-g="net" data-k="serial" autocomplete="off" placeholder="01S00C…"></label>
+      <label class="field">Code d’accès<input type="text" data-g="net" data-k="accessCode" autocomplete="off" placeholder="8 caractères"></label></div>
+    </div>
+    <div class="cred-box" data-proto-box="prusalink">
+      <p class="hint">PrusaLink : identifiants affichés sur l’imprimante (Réglages › Réseau › PrusaLink). Utilisateur « maker » par défaut. Ou une clé API.</p>
+      <div class="grid2"><label class="field">Utilisateur<input type="text" data-g="net" data-k="user" autocomplete="off" placeholder="maker"></label>
+      <label class="field">Mot de passe<input type="password" data-g="net" data-k="password" autocomplete="off"></label></div>
+      <label class="field">Clé API (facultatif)<input type="text" data-g="net" data-k="apiKey" autocomplete="off"></label>
+    </div>
+    <div class="cred-box" data-proto-box="ultimaker">
+      <p class="hint">UltiMaker : appairez une fois l’application, puis acceptez la demande sur l’écran de l’imprimante.</p>
+      <div class="row"><button type="button" class="ghost um-pair">Appairer</button><span class="um-state hint"></span></div>
+    </div>
+    <p class="hint proto-line"></p>`;
+}
+for (const m of $$('.manual-printer')) m.insertAdjacentHTML('afterend', credBoxHtml());
+function renderCredBoxes() {
+  const P = PRINTERS[state.printer];
+  for (const b of $$('[data-proto-box]')) b.hidden = b.dataset.protoBox !== P.proto;
+  const n = state.net[state.printer];
+  for (const u of $$('.um-state')) u.textContent = n.umId ? 'Appairée.' : 'Pas encore appairée.';
+  for (const p of $$('.proto-line')) p.textContent = `Connexion : ${PROTOCOLS[P.proto]}.${P.experimental ? ' Prise en charge expérimentale.' : ''}${P.notes ? ' ' + P.notes : ''}`;
+}
+for (const b of $$('.um-pair')) b.addEventListener('click', async () => {
+  const n = state.net[state.printer];
+  if (!n.host) { log("Saisissez l'adresse IP de l'imprimante.", 'err'); return; }
+  for (const u of $$('.um-state')) u.textContent = 'Acceptez la demande sur l’écran de l’imprimante…';
+  try {
+    Object.assign(n, await ultimakerPair(n.host, 'SVG2Print', (m) => log(m)));
+    save(); renderCredBoxes(); log('UltiMaker appairée.', 'ok');
+  } catch (e) { for (const u of $$('.um-state')) u.textContent = e.message; log(e.message, 'err'); }
 });
 $('#reliefChips').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -302,7 +376,7 @@ for (const [id, key, num] of [['#svgPlateSlot', 'plateSlot', true], ['#svgRelief
 }
 function svgCanvas() {
   const cs = state.canvasSvg;
-  if (!cs.on || state.printer !== 'cc') return null;
+  if (!cs.on || !PRINTERS[state.printer].canvas) return null;
   const reliefFil = materialProfile(cs.reliefMat, 'cc');
   if (reliefFil.type === 'TPU' || state.fil.cc.type === 'TPU') throw new Error('Le TPU ne passe pas dans le CANVAS.');
   return {
@@ -430,9 +504,9 @@ $('#sendBtn').addEventListener('click', async () => {
   if (!sliced && !(await doSlice())) return;
   // Tout est figé maintenant : l'envoi continue en arrière-plan même si l'on change d'imprimante ou de motif
   const job = {
-    pid: state.printer, host: net.host, port: net.port ? +net.port : 0, mainboardId: net.mainboardId,
+    pid: state.printer, host: net.host, port: net.port ? +net.port : 0, mainboardId: net.mainboardId, creds: credsOf(net),
     file: gcodeName(), gcode: sliced.gcode, stats: sliced.stats, start: state.startAfter, autoLevel: state.autoLevel,
-    canvas: state.printer === 'cc' && state.canvasSvg.on && sliced.stats.tools ? { ...state.canvasSvg } : null,
+    canvas: PRINTERS[state.printer].canvas && state.canvasSvg.on && sliced.stats.tools ? { ...state.canvasSvg } : null,
     filType: state.fil.cc.type,
   };
   if (!checkFree(job, log)) return;
@@ -601,7 +675,7 @@ function queueSend(job, tabLog, slotMapFn) {
       const slotMap = await slotMapFn(jlog);
       throwIfCancelled(signal);
       await sendToPrinter(job.pid, {
-        host: job.host, port: job.port, mainboardId: job.mainboardId,
+        host: job.host, port: job.port, mainboardId: job.mainboardId, creds: job.creds || {},
         filename: job.file, gcode: job.gcode, start: job.start, autoLevel: job.autoLevel, timelapse: false, slotMap,
         log: (m) => jlog(m), onProgress: prog, signal,
       });
@@ -613,7 +687,7 @@ function queueSend(job, tabLog, slotMapFn) {
 async function afterStart(job, name, jlog) {
   if (platform() === 'android') {
     try {
-      const r = await globalThis.Capacitor.Plugins.PrinterNet.addMonitorPrinter({ ip: job.host, model: job.pid, name });
+      const r = await globalThis.Capacitor.Plugins.PrinterNet.addMonitorPrinter({ ip: job.host, model: job.pid, name, creds: job.creds || {} });
       if (myPrinters) myPrinters.refresh();
       void r;
     } catch (e) { jlog(`Surveiller : ${e.message}`); }
@@ -650,7 +724,7 @@ function setPrinter(p) {
   state.printer = p; save(); fillForm(); rebuild();
   if (m3) m3.onPrinterChange();
 }
-m3 = initModel3D({ state, save, saveText, sendToPrinter, testPrinter, ccCanvas, canvasSlotMap, setPrinter, armPowerOffAfterStart, noteSentJob, checkFree, queueSend, canvasOpts, showTab: (t) => showTab(t) });
+m3 = initModel3D({ state, save, saveText, sendToPrinter, testPrinter, ccCanvas, canvasSlotMap, setPrinter, armPowerOffAfterStart, noteSentJob, checkFree, queueSend, canvasOpts, credsOf, showTab: (t) => showTab(t) });
 globalThis.__m3 = m3;
 // Bibliothèque de filaments : un changement met à jour les choix des autres onglets
 const filUi = initFilaments({
@@ -658,7 +732,7 @@ const filUi = initFilaments({
   onChange: () => {
     svgPick.refresh(); reliefPick.refresh();
     if (m3) m3.onFilamentsChange();
-    for (const k of ['cc', 'k1']) {
+    for (const k of Object.keys(state.fil)) {
       const id = state.fil[k].material;
       if (/^(cust|cal):/.test(String(id))) state.fil[k] = defaultFilament(k, id);
     }

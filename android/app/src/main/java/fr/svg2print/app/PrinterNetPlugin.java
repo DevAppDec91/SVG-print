@@ -100,6 +100,12 @@ public class PrinterNetPlugin extends Plugin {
                 JSObject ret = new JSObject();
                 ret.put("status", status);
                 ret.put("text", text);
+                // En-têtes de réponse (authentification Digest : WWW-Authenticate)
+                JSObject hs = new JSObject();
+                for (java.util.Map.Entry<String, java.util.List<String>> h : conn.getHeaderFields().entrySet()) {
+                    if (h.getKey() != null && h.getValue() != null && !h.getValue().isEmpty()) hs.put(h.getKey().toLowerCase(java.util.Locale.ROOT), h.getValue().get(0));
+                }
+                ret.put("headers", hs);
                 call.resolve(ret);
             } catch (SocketTimeoutException e) {
                 call.reject("délai dépassé");
@@ -173,8 +179,9 @@ public class PrinterNetPlugin extends Plugin {
     @PluginMethod
     public void addMonitorPrinter(final PluginCall call) {
         String ip = call.getString("ip", "").replaceAll("[\\s\\p{Z}\\p{Cf}]", "");
-        String name = fr.printmonitor.MonitorBridge.ensurePrinter(getContext(), ip, call.getString("model", "cc"), call.getString("name", ""));
-        if (name == null) { call.reject("Plus d'emplacement libre dans Surveiller pour ce modèle."); return; }
+        JSObject creds = call.getObject("creds", new JSObject());
+        String name = fr.printmonitor.MonitorBridge.ensurePrinter(getContext(), ip, call.getString("model", "cc"), call.getString("name", ""), creds);
+        if (name == null) { call.reject("Plus d'emplacement libre dans Surveiller (6 imprimantes au plus)."); return; }
         JSObject ret = new JSObject();
         ret.put("name", name);
         call.resolve(ret);
@@ -192,7 +199,7 @@ public class PrinterNetPlugin extends Plugin {
                 JSObject o = new JSObject();
                 o.put("key", id.getKey());
                 o.put("name", cfg.displayName(id));
-                o.put("model", id.getType() == fr.printmonitor.data.PrinterType.CREALITY_K1 ? "k1" : "cc");
+                o.put("model", cfg.model(id).getId());
                 o.put("ip", pc.getIp().trim());
                 arr.put(o);
             }
@@ -202,6 +209,52 @@ public class PrinterNetPlugin extends Plugin {
         } catch (Exception e) {
             call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
+    }
+
+    // ---------------- Bambu Lab (mode LAN + développeur) : FTPS + MQTT, faits ici (TLS brut impossible dans la WebView)
+    private java.io.File bambuFile() { return new java.io.File(getContext().getCacheDir(), "bambu_upload.gcode"); }
+
+    /** Début d'un fichier à envoyer : il arrive par blocs base64 (pont JavaScript). */
+    @PluginMethod
+    public void fileBegin(final PluginCall call) {
+        try { new java.io.FileOutputStream(bambuFile(), false).close(); call.resolve(); }
+        catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    @PluginMethod
+    public void fileAppend(final PluginCall call) {
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(bambuFile(), true)) {
+            o.write(Base64.decode(call.getString("base64", ""), Base64.DEFAULT));
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    @PluginMethod
+    public void bambuStatus(final PluginCall call) {
+        new Thread(() -> {
+            try {
+                JSONObject st = fr.printmonitor.printers.BambuLan.INSTANCE.status(call.getString("host", ""), call.getString("serial", ""), call.getString("accessCode", ""));
+                call.resolve(JSObject.fromJSONObject(st));
+            } catch (Exception e) { call.reject(e.getMessage()); }
+        }).start();
+    }
+
+    @PluginMethod
+    public void bambuSend(final PluginCall call) {
+        new Thread(() -> {
+            java.io.File f = bambuFile();
+            try {
+                String host = call.getString("host", ""), serial = call.getString("serial", ""), code = call.getString("accessCode", ""), name = call.getString("name", "svg2print.gcode");
+                fr.printmonitor.printers.BambuLan.INSTANCE.ftpsUpload(host, code, name, f, null);
+                boolean start = Boolean.TRUE.equals(call.getBoolean("start", false));
+                if (start) fr.printmonitor.printers.BambuLan.INSTANCE.startPrint(host, serial, code, name);
+                JSObject ret = new JSObject();
+                ret.put("started", start);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            } finally { f.delete(); }
+        }).start();
     }
 
     @PluginMethod

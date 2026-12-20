@@ -5,7 +5,8 @@
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
-const MODEL = { cc: 'Elegoo Centauri Carbon', k1: 'Creality K1 / K1C' };
+import { PRINTERS, printerOptions, printerLabel } from './profiles.js';
+const MODEL = new Proxy({}, { get: (_, k) => printerLabel(String(k)) });
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 import { cleanHost } from '../net/host.js';
 const isIp = (v) => /^(\d{1,3}\.){3}\d{1,3}$/.test(v) || /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v);
@@ -28,7 +29,8 @@ export function initMyPrinters({ state, save, setPrinter, platform }) {
     state.selPrinter = e.id;
     const net = state.net[e.model];
     net.host = e.ip;
-    if (e.model === 'cc') net.mainboardId = state.mbByIp[e.ip] || '';
+    if (PRINTERS[e.model]?.proto === 'sdcp') net.mainboardId = state.mbByIp[e.ip] || '';
+    if (state.credsByIp && state.credsByIp[e.ip]) Object.assign(net, state.credsByIp[e.ip]);
     save();
     setPrinter(e.model);
     render();
@@ -101,13 +103,13 @@ export function initMyPrinters({ state, save, setPrinter, platform }) {
     ul.innerHTML = '';
     for (const m of monitor) {
       const li = document.createElement('li');
-      li.innerHTML = `<input value="${esc(m.name)}" disabled><select disabled><option>${m.model === 'k1' ? 'K1 / K1C' : 'Centauri Carbon'}</option></select><input value="${esc(m.ip)}" disabled><span></span><small class="src">Depuis Surveiller</small>`;
+      li.innerHTML = `<input value="${esc(m.name)}" disabled><select disabled><option>${esc(MODEL[m.model])}</option></select><input value="${esc(m.ip)}" disabled><span></span><small class="src">Depuis Surveiller</small>`;
       ul.append(li);
     }
     state.myPrinters.forEach((p, i) => {
       const li = document.createElement('li');
       li.innerHTML = `<input placeholder="Nom (ex. Centauri atelier)" value="${esc(p.name)}" data-f="name">
-        <select data-f="model"><option value="cc">Centauri Carbon</option><option value="k1">K1 / K1C</option></select>
+        <select data-f="model">${printerOptions(p.model)}</select>
         <input placeholder="192.168.1.50" inputmode="decimal" value="${esc(p.ip)}" data-f="ip">
         <button type="button" class="x ghost small" title="Supprimer">✕</button>`;
       li.querySelector('select').value = p.model;
@@ -141,7 +143,7 @@ export function initMyPrinters({ state, save, setPrinter, platform }) {
   });
   dlg.addEventListener('close', () => {
     state.myPrinters = state.myPrinters.filter((p) => p.ip || p.name);
-    for (const p of state.myPrinters) if (!p.name) p.name = `${p.model === 'k1' ? 'K1' : 'Centauri'} ${p.ip}`;
+    for (const p of state.myPrinters) if (!p.name) p.name = `${(PRINTERS[p.model]?.name || p.model).replace(/^(Elegoo|Creality) /, '')} ${p.ip}`;
     save(); render();
   });
 

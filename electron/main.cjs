@@ -29,10 +29,18 @@ ipcMain.handle('http', async (_e, req) => {
       body: req.bodyBase64 ? Buffer.from(req.bodyBase64, 'base64') : undefined,
       signal: ctl.signal,
     });
-    return { status: r.status, text: await r.text() };
+    return { status: r.status, text: await r.text(), headers: Object.fromEntries([...r.headers.entries()].map(([k, v]) => [k.toLowerCase(), v])) };
   } catch (e) {
     throw new Error(e.name === 'AbortError' ? 'délai dépassé' : (e.cause && e.cause.code) || e.message);
   } finally { clearTimeout(t); if (req.id) inflight.delete(req.id); }
+});
+
+// Bambu Lab (MQTT + FTPS) : fait ici, le navigateur ne sait ni TLS brut ni FTP
+const bambu = require('./bambu.cjs');
+ipcMain.handle('bambu', async (_e, op, args) => {
+  if (op === 'bambuStatus') return bambu.status(args);
+  if (op === 'bambuSend') return bambu.send({ ...args, bytes: Buffer.from(args.bytes) });
+  throw new Error(`Opération inconnue : ${op}`);
 });
 
 ipcMain.handle('saveFile', async (e, name, content) => {

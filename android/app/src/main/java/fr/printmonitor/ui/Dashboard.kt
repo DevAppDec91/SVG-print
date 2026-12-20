@@ -248,7 +248,7 @@ private fun PrinterCard(id: PrinterId) {
             if (plug.configured) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Prise Tapo", style = MaterialTheme.typography.bodyMedium)
+                        Text("Prise connectée", style = MaterialTheme.typography.bodyMedium)
                         Text(
                             when {
                                 !plug.reachable -> plug.error ?: "Injoignable"

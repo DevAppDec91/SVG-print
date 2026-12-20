@@ -43,12 +43,12 @@ export function initModel3D(ctx) {
   const P = () => PRINTERS[printer()];
   // Impression de calibration en cours de préparation (onglet Calibration) : un seul filament, réglages du test
   let calib = null;
-  const canvasOn = () => !calib && st.canvas && printer() === 'cc';
+  const canvasOn = () => !calib && st.canvas && !!P().canvas;
   const slotCount = () => (canvasOn() ? 4 : 1);
   const slotFil = (i) => materialProfile(st.slots[i].mat, printer());
   const colorOf = (tool) => st.slots[canvasOn() ? Math.min(3, tool) : 0].color;
   // CANVAS de l'imprimante choisie : les bobines (filament, couleur) sont mémorisées par imprimante
-  const ccHost = () => (printer() === 'cc' ? state.net.cc.host : '');
+  const ccHost = () => (P().canvas ? state.net[printer()].host : '');
   let syncedHost = null;
   function syncFromCanvas() {
     const h = ccHost();
@@ -257,7 +257,7 @@ export function initModel3D(ctx) {
           log(`${f.name} : ${r.objects.length} objet(s) chargé(s).`);
         } catch (err) { addWarn(`${f.name} : ${err.message}`); }
       }
-      if (multiTools && printer() === 'cc' && !st.canvas) {
+      if (multiTools && P().canvas && !st.canvas) {
         st.canvas = true;
         log('Ce projet utilise plusieurs filaments : multifilament CANVAS activé.', 'ok');
       }
@@ -338,7 +338,7 @@ export function initModel3D(ctx) {
 
   // ---------- Filaments / CANVAS ----------
   function renderSlots() {
-    const isCC = printer() === 'cc';
+    const isCC = !!P().canvas;
     $('#m3CanvasRow').hidden = !isCC;
     $('#m3CanvasOn').checked = canvasOn();
     $('#m3CanvasTools').hidden = !canvasOn();
@@ -405,8 +405,8 @@ export function initModel3D(ctx) {
         w.append(li);
       }
     }
-    if (printer() === 'k1' && st.canvas) {
-      const li = document.createElement('li'); li.textContent = 'Le multifilament CANVAS n’existe que sur les Elegoo : impression en un seul filament sur la K1.'; w.append(li);
+    if (!P().canvas && st.canvas) {
+      const li = document.createElement('li'); li.textContent = `Le multifilament CANVAS n’existe que sur la Centauri Carbon : impression en un seul filament sur la ${P().name}.`; w.append(li);
     }
   }
   async function readCanvas() {
@@ -435,7 +435,6 @@ export function initModel3D(ctx) {
     }
     $$('#m3Quality button').forEach((b) => b.classList.toggle('on', b.dataset.q === st.job.quality));
     $$('#m3OrientSeg button').forEach((b) => b.classList.toggle('on', b.dataset.orient === st.job.orientMode));
-    $$('#m3PrinterSeg button').forEach((b) => b.classList.toggle('on', b.dataset.printer === printer()));
     $('#m3Start').checked = st.startAfter;
     $('#m3Level').checked = st.autoLevel;
   }
@@ -458,10 +457,6 @@ export function initModel3D(ctx) {
   $('#m3OrientSeg').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     st.job.orientMode = b.dataset.orient; save(); fillJob();
-  });
-  $('#m3PrinterSeg').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    ctx.setPrinter(b.dataset.printer);
   });
   $('#m3CanvasOn').addEventListener('change', (e) => { st.canvas = e.target.checked; save(); invalidate(); renderSlots(); renderList(); refreshView(); });
   $('#m3ReadCanvas').addEventListener('click', readCanvas);
@@ -620,12 +615,12 @@ export function initModel3D(ctx) {
     if (!sliced || sliced.printer !== printer()) { if (!(await doSlice())) return; }
     // Tout est figé ici : l'envoi continue en arrière-plan pendant qu'on charge et tranche le modèle suivant
     const job = {
-      pid: printer(), host: net.host, port: net.port ? +net.port : 0, mainboardId: net.mainboardId,
+      pid: printer(), host: net.host, port: net.port ? +net.port : 0, mainboardId: net.mainboardId, creds: ctx.credsOf(net),
       file: fileName(), gcode: sliced.gcode, stats: sliced.stats, start: st.startAfter, autoLevel: st.autoLevel,
       canvas: canvasOn(), uses: sliced.tools.map((t) => ({ t: t.slot, type: t.fil.type })),
     };
     if (!ctx.checkFree(job, log)) return;
-    if (!job.canvas && job.pid === 'cc') {
+    if (!job.canvas && P().canvas) {
       log('Un seul filament : la Centauri utilisera le filament actif. Avec un CANVAS, cochez « Multifilament CANVAS » pour choisir l’emplacement.');
     }
     log(`Envoi de ${job.file} en arrière-plan. Impression suivante : « Nouveau plateau », ouvrez le modèle, choisissez l’autre imprimante, puis tranchez et envoyez.`);
@@ -642,7 +637,7 @@ export function initModel3D(ctx) {
     invalidate(); renderSlots(); renderList(); refreshView();
   });
   document.addEventListener('change', (e) => {
-    if (e.target && e.target.dataset && e.target.dataset.k === 'host' && printer() === 'cc') { syncFromCanvas(); renderSlots(); renderList(); refreshView(); }
+    if (e.target && e.target.dataset && e.target.dataset.k === 'host' && P().canvas) { syncFromCanvas(); renderSlots(); renderList(); refreshView(); }
   });
   syncFromCanvas();
 

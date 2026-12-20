@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
     const b64 = Buffer.from(make3mf()).toString('base64');
 
     await run(`document.querySelector('.tabs [data-tab="model"]').click();`);
-    await run(`document.querySelector('#printerSeg button[data-printer="cc"]').click();`);
+    await run(`(() => { const s = document.querySelector('#printerSeg'); s.value = 'cc'; s.dispatchEvent(new Event('change', { bubbles: true })); })();`);
     await wait(500);
     // Chargement du 3MF
     await run(`
@@ -118,7 +118,7 @@ app.whenReady().then(async () => {
     await shot('m3_pieces.png');
 
     // K1 : un seul filament, envoi au faux Moonraker
-    await run(`document.querySelector('#m3PrinterSeg [data-printer="k1"]').click();`);
+    await run(`(() => { const s = document.querySelector('#m3PrinterSeg'); s.value = 'k1'; s.dispatchEvent(new Event('change', { bubbles: true })); })();`);
     await run(`const h = document.querySelector('#m3Wrap').closest('main').querySelector('[data-k="host"]'); h.value = '\u00A0127.0.0.1\u200B '; h.dispatchEvent(new Event('change', {bubbles:true}));
                const p = document.querySelector('#printView [data-k="port"]'); p.value = '17127'; p.dispatchEvent(new Event('change', {bubbles:true}));`);
     await run(`document.querySelector('#m3Slice').click();`);

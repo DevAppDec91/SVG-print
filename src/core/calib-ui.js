@@ -6,7 +6,7 @@ import {
   calibList, calibOf, newCalibration, updateCalibration, deleteCalibration, recordResult, onCalibChange,
   TESTS, testParams, testDefaults, buildTest,
 } from './calibration.js';
-import { PRINTERS } from './profiles.js';
+import { PRINTERS, printerLabel } from './profiles.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,8 +28,9 @@ export function initCalibUI(opts) {
     const list = opts.printers().filter((p) => p.ip && !seen.has(p.ip) && seen.add(p.ip));
     return [
       ...list.map((p) => ({ key: `ip:${p.ip}`, model: p.model, ip: p.ip, name: p.name, label: `${p.name} — ${p.ip}` })),
-      { key: 'model:cc', model: 'cc', ip: '', name: 'Centauri Carbon', label: 'Centauri Carbon (toutes)' },
-      { key: 'model:k1', model: 'k1', ip: '', name: 'Creality K1', label: 'Creality K1 (toutes)' },
+      // Modèles : l'imprimante choisie, ceux de « Mes imprimantes », celui de la fiche, puis les deux d'origine
+      ...[...new Set([opts.currentPrinter(), ...list.map((p) => p.model), cur()?.machine?.model, 'cc', 'k1'].filter((m) => m && PRINTERS[m]))]
+        .map((m) => ({ key: `model:${m}`, model: m, ip: '', name: printerLabel(m), label: `${printerLabel(m)} (toutes)` })),
     ];
   }
   const keyOf = (m) => (m ? (m.ip ? `ip:${m.ip}` : `model:${m.model}`) : 'model:cc');

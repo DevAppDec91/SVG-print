@@ -243,13 +243,17 @@
       <div class="grid2">
         <label class="field">Supports
           <select data-j="support">
-            <option value="tree">Auto · arborescents</option>
-            <option value="normal">Auto · classiques</option>
+            <option value="tree">Arborescents</option>
+            <option value="part">Posés sur la pièce</option>
+            <option value="normal">Classiques</option>
             <option value="none">Aucun</option>
           </select>
+          <small id="m3SupInfo"></small>
         </label>
         <label class="field">Angle de surplomb (°)<input type="number" min="20" max="80" step="5" data-j="supportAngle"><small>Au-delà : support</small></label>
-        <label class="check"><input type="checkbox" data-j="supportBuildplateOnly"> Depuis le plateau uniquement</label>
+        <label class="check" id="m3PlateOnlyRow"><input type="checkbox" data-j="supportBuildplateOnly"> Depuis le plateau uniquement</label>
+        <div class="span2"><label class="check"><input type="checkbox" data-j="overhangPrintable"> Rendre les surplombs imprimables</label>
+          <small class="hint">La pièce s’élargit en cône sous les surplombs au-delà de l’angle : moins de supports, voire aucun.</small></div>
         <label class="field">Adhérence
           <select data-j="adhesion">
             <option value="auto">Automatique</option>
@@ -320,6 +324,12 @@
         <label class="field">Couches pleines dessus<input type="number" min="0" max="20" data-j="topLayers"></label>
         <label class="field">Couches pleines dessous<input type="number" min="0" max="20" data-j="bottomLayers"></label>
       </div>
+      <details class="expert3d" id="m3Expert">
+        <summary>Réglages experts <small id="m3ExpertCount"></small></summary>
+        <p class="hint">Les réglages de Cura, par catégorie. Un champ vide reste automatique (valeur indiquée en gris). Les vitesses, températures et débits propres au filament se règlent dans l’onglet Filaments, mode expert.</p>
+        <div class="row"><input type="search" id="m3ExpertQ" placeholder="Rechercher un réglage (ex. lissage, jointure, pont)" autocomplete="off"><button class="ghost" id="m3ExpertReset" type="button">Tout remettre en automatique</button></div>
+        <div id="m3ExpertFields"></div>
+      </details>
     </section>
 
     <section class="step">

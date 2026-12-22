@@ -26,7 +26,7 @@ Elle se règle dans son propre écran *Réglages* (IP des imprimantes, prises Ta
 2. **Placement et supports** — *Orienter automatiquement* :
    - **Solidité** : la plus grande dimension est couchée sur le plateau, pour que les couches (point faible d'une pièce FDM) soient dans le sens des efforts, avec une grande face d'appui ;
    - **Moins de supports** : surplombs minimaux.
-   Supports automatiques arborescents (par défaut) ou classiques, angle de surplomb réglable (50°), surplombs affichés en rouge. *Placer automatiquement* range les objets sur le plateau.
+   Supports automatiques arborescents (par défaut), **posés sur la pièce** (supports droits qui partent de la pièce sous le surplomb, avec semelle d'interface) ou classiques, angle de surplomb réglable (50°), option *Rendre les surplombs imprimables* (cône sous les surplombs), surplombs affichés en rouge. **Réglages experts** façon Cura 5 (144 réglages CuraEngine en 16 catégories, champ vide = automatique) dans l'onglet Modèle 3D et dans le mode expert des filaments. *Placer automatiquement* range les objets sur le plateau.
 3. **Imprimante et filament** — PLA HS (eSUN ePLA-HS), PETG HS (eSUN PETG+HS), TPU 95A, nylon PA, avec réglages optimisés par imprimante (températures, ventilation, débit max, vitesses plafonnées pour le TPU et le nylon, bordure automatique pour le nylon).
    **Multifilament CANVAS** (Elegoo Centauri Carbon) : 4 emplacements, un filament par objet ou par pièce, lecture du CANVAS de l'imprimante (matières et couleurs chargées), tour de purge, purge calculée d'après les couleurs. Le TPU est refusé dans le CANVAS.
 4. **Qualité et solidité** — préréglages Rapide / Standard / Solide (4 parois, 40 % gyroïde) / Résistance max, tout est modifiable.

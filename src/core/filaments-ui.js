@@ -6,6 +6,8 @@ import {
   MATERIALS, EXPERT_FIELDS, expertDefaults, materialProfile, setCustomFilaments, customFilaments,
   flowForSpeed, speedForFlow, familyOf, LINE_AREA,
 } from './materials.js';
+import { FILAMENT_EXPERT, cleanExpert } from '../model3d/curaexpert.js';
+import { renderExpertGroups, openGroups } from '../model3d/expert-ui.js';
 import { PRINTERS } from './profiles.js';
 
 const STORE = 'svg2print.filaments.v1';
@@ -102,6 +104,18 @@ export function initFilaments({ printer, onChange }) {
       sec.append(grid);
       box.append(sec);
     }
+    // Réglages avancés façon Cura, propres à ce filament (vide = automatique)
+    const adv = document.createElement('div');
+    adv.id = 'filExpertCura';
+    box.append(adv);
+    const drawAdv = () => {
+      c.expert.cura = cleanExpert(c.expert.cura);
+      renderExpertGroups(adv, FILAMENT_EXPERT, c.expert.cura, null, (k, v) => {
+        if (v === undefined) delete c.expert.cura[k]; else c.expert.cura[k] = v;
+        save(); renderList(); drawAdv();
+      }, '', openGroups(adv));
+    };
+    drawAdv();
     const q = +c.expert.maxVolumetric || 1;
     $('#filExpertHint').textContent = `Avec un débit max de ${fr(q)} mm³/s, une ligne de 0,45 × 0,2 mm peut être imprimée jusqu'à ${speedForFlow(q)} mm/s environ.`;
   }
@@ -139,6 +153,7 @@ export function initFilaments({ printer, onChange }) {
   $('#filSpeed').addEventListener('input', (e) => { $('#filSpeedNum').value = e.target.value; setSpeed(e.target.value); });
   $('#filSpeedNum').addEventListener('change', (e) => { $('#filSpeed').value = e.target.value; setSpeed(e.target.value); });
   $('#filExpertFields').addEventListener('change', (e) => {
+    if (e.target.closest('#filExpertCura')) return;
     const k = e.target.dataset.x; const c = cur(); if (!k || !c) return;
     const v = parseFloat(String(e.target.value).replace(',', '.'));
     if (!Number.isFinite(v)) return;

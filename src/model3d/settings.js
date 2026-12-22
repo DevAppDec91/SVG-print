@@ -1,5 +1,6 @@
 // Réglages d'impression 3D → définitions et ligne de commande CuraEngine.
 import { PRINTERS } from '../core/profiles.js';
+import { cleanExpert } from './curaexpert.js';
 
 // Préréglages proposés dans l'onglet Modèle 3D
 export const QUALITY = {
@@ -28,9 +29,11 @@ export function defaultJob(printerId) {
   return {
     quality: 'strong',
     layerHeight: 0.2, walls: 4, topLayers: 5, bottomLayers: 5, infill: 40, pattern: 'gyroid',
-    support: 'tree', // tree | normal | none
+    support: 'tree', // tree | part (posés sur la pièce) | normal | none
     supportAngle: 50,
     supportBuildplateOnly: false,
+    overhangPrintable: false, // élargir la pièce en cône sous les surplombs (« Rendre les surplombs imprimables » de Cura)
+    expert: {}, // réglages experts façon Cura : { clé Cura: valeur }, vide = automatique
     adhesion: 'auto', // auto | skirt | brim | none
     firstLayer: 'squish', // normal | squish | strong
     orientMode: 'strength', // strength | supports
@@ -66,6 +69,7 @@ export function buildCura(job, tools, meshes, extra) {
   const brimWidth = adh.brimWidth;
   const FL = FIRST_LAYER[job.firstLayer] || FIRST_LAYER.squish;
   const w0 = LW * FL.width / 100;
+  const expert = cleanExpert(job.expert);
 
   const g = { // réglages communs
     machine_width: P.bed.x, machine_depth: P.bed.y, machine_height: P.bed.z,
@@ -88,13 +92,18 @@ export function buildCura(job, tools, meshes, extra) {
     acceleration_layer_0: Math.min(sp.accelFirst, fil0.accelCap || Infinity),
     acceleration_wall_0: Math.min(Math.round(sp.accel * 0.7), fil0.accelCap || Infinity),
     support_enable: job.support !== 'none',
-    support_structure: job.support === 'normal' ? 'normal' : 'tree',
-    support_type: job.supportBuildplateOnly ? 'buildplate' : 'everywhere',
+    // Arborescents : les branches contournent la pièce pour descendre au plateau.
+    // « Posés sur la pièce » : supports droits qui partent de la surface de la pièce juste sous le surplomb,
+    // avec une semelle d'interface pour ne pas marquer la pièce.
+    support_structure: job.support === 'tree' ? 'tree' : 'normal',
+    support_type: job.support === 'part' ? 'everywhere' : job.support === 'normal' && job.supportBuildplateOnly ? 'buildplate' : 'everywhere',
     support_angle: job.supportAngle,
     support_z_distance: h, support_top_distance: h, support_bottom_distance: h,
     support_xy_distance: 0.8, support_xy_overrides_z: 'z_overrides_xy',
     support_infill_rate: 15, support_pattern: 'zigzag', support_line_width: 0.42,
-    support_interface_enable: true, support_roof_enable: true, support_bottom_enable: false,
+    support_interface_enable: true, support_roof_enable: true, support_bottom_enable: job.support === 'part',
+    support_bottom_height: Math.max(0.4, 2 * h), support_bottom_density: 80,
+    conical_overhang_enabled: !!job.overhangPrintable, conical_overhang_angle: job.supportAngle,
     support_interface_height: Math.max(0.6, 3 * h), support_interface_density: 80, support_interface_pattern: 'lines',
     support_tree_angle: 45, support_tree_branch_diameter: 3, support_tree_branch_distance: 1,
     support_extruder_nr: 0,
@@ -109,6 +118,7 @@ export function buildCura(job, tools, meshes, extra) {
     bridge_settings_enabled: true,
     meshfix_union_all: true, meshfix_union_all_remove_holes: false,
     small_feature_speed_factor: 50,
+    ...expert, // réglages experts de l'onglet Modèle 3D
     ...(job.curaExtra || {}), // impressions de calibration : réglages imposés par le test
   };
 
@@ -148,6 +158,8 @@ export function buildCura(job, tools, meshes, extra) {
       skirt_brim_speed: cap(S.firstLayer ?? sp.firstLayer, f, h0, w0),
       machine_extruder_start_code: '', machine_extruder_end_code: '',
       machine_nozzle_offset_x: 0, machine_nozzle_offset_y: 0,
+      ...cleanExpert(f.cura), // réglages experts du filament (onglet Filaments)
+      ...expert, // réglages experts d'impression : aussi par extrudeur, sinon les valeurs du filament l'emporteraient
       ...(job.curaExtraTool || {}),
     };
   });

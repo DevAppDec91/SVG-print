@@ -371,3 +371,18 @@ button:disabled { opacity: .45; cursor: default; }
 .m3-calib { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--fil); border-radius: 10px; background: color-mix(in srgb, var(--fil) 8%, transparent); font-size: 13px; }
 .m3-calib .row { margin-top: 8px; gap: 8px; }
 #calColor { width: 90px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--alu); }
+
+/* Réglages experts façon Cura */
+.expert3d { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.expert3d > summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.expert3d > summary small { font-weight: 400; color: var(--ink-2, #5b6a77); }
+.expert3d .row input[type=search] { flex: 1 1 220px; min-width: 0; }
+.xgroup > summary { cursor: pointer; font-weight: 700; padding: 2px 0; }
+.xgroup[open] > summary { margin-bottom: 8px; }
+.xgroup .xcount { font-weight: 400; font-size: .85em; color: var(--fil); margin-left: 6px; }
+.xgroup .field.xset > input, .xgroup .field.xset > select { border-color: var(--fil); box-shadow: 0 0 0 1px var(--fil) inset; }
+#filExpertCura { margin-top: 4px; }
+.span2 { grid-column: 1 / -1; }
+.span2 .check { margin-bottom: 2px; }
+.span2 small.hint { display: block; margin: 0 0 4px 26px; }
+.expert3d input[type=search] { padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); color: var(--ink); font: inherit; }

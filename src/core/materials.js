@@ -242,7 +242,7 @@ function customProfile(id, printerId, retractDefaults) {
       flow: (e.flowPct ?? 100) / 100, maxVolumetric: e.maxVolumetric, pressureAdvance: e.pressureAdvance, density: e.density,
       retractLength: e.retractLength, retractSpeed: e.retractSpeed, zHop: e.zHop,
       fan: e.fan, fanMax: e.fanMax, fanFirstLayers: e.fanFirstLayers, accelCap: e.accelCap,
-      speedCap: null, speeds: { ...e.speeds },
+      speedCap: null, speeds: { ...e.speeds }, cura: { ...(e.cura || {}) },
     };
   } else {
     p = speedProfile(fam, c.speed || 50, printerId, retractDefaults);

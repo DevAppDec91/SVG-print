@@ -7,7 +7,9 @@ import { materialPicker } from '../core/matpicker.js';
 import { readModelFile, SUPPORTED } from './mesh.js';
 import { autoOrient, arrange, m3mul, rotAxis } from './orient.js';
 import { makeObject, worldParts, objectSize, prepareSlice } from './job.js';
-import { defaultJob, QUALITY, resolveAdhesion } from './settings.js';
+import { defaultJob, QUALITY, resolveAdhesion, buildCura } from './settings.js';
+import { PRINT_EXPERT, autoValues, cleanExpert } from './curaexpert.js';
+import { renderExpertGroups, openGroups } from './expert-ui.js';
 import { canvasOf, knownCanvas, updateCanvas, editTray, applyRead, onCanvasChange, backupsFor } from '../core/canvasstore.js';
 import { postProcess, parsePreview, KINDS } from './post.js';
 import { createViewer } from './viewer.js';
@@ -437,16 +439,50 @@ export function initModel3D(ctx) {
     $$('#m3OrientSeg button').forEach((b) => b.classList.toggle('on', b.dataset.orient === st.job.orientMode));
     $('#m3Start').checked = st.startAfter;
     $('#m3Level').checked = st.autoLevel;
+    $('#m3PlateOnlyRow').hidden = st.job.support !== 'normal';
+    $('#m3SupInfo').textContent = {
+      tree: 'Branches qui contournent la pièce jusqu’au plateau',
+      part: 'Supports droits qui partent de la pièce juste sous le surplomb, semelle d’interface pour la protéger',
+      normal: 'Supports droits, sur le plateau et sur la pièce',
+      none: 'Aucun support',
+    }[st.job.support] || '';
+    renderExpert();
   }
+
+  // ---------- Réglages experts (façon Cura) ----------
+  let expertQuery = '';
+  function expertAuto() {
+    // Valeurs que l'application enverrait à CuraEngine avec les réglages actuels (indication des champs vides)
+    try {
+      const fils = usedFils();
+      const tools = (fils.length ? fils : [slotFil(0)]).map((fil, i) => ({ fil, color: '#888', slot: i }));
+      const job = { ...st.job, expert: {}, printer: printer() };
+      return autoValues(buildCura(job, tools, [], { startGcode: '', endGcode: '' }).command);
+    } catch { return {}; }
+  }
+  function renderExpert() {
+    const box = $('#m3ExpertFields');
+    if (!box) return;
+    st.job.expert = cleanExpert(st.job.expert);
+    const n = renderExpertGroups(box, PRINT_EXPERT, st.job.expert, $('#m3Expert').open ? expertAuto() : {}, (k, v) => {
+      if (v === undefined) delete st.job.expert[k]; else st.job.expert[k] = v;
+      st.job.expert = cleanExpert(st.job.expert);
+      save(); invalidate(); renderExpert();
+    }, expertQuery, openGroups(box));
+    $('#m3ExpertCount').textContent = n ? `· ${n} réglage${n > 1 ? 's' : ''} modifié${n > 1 ? 's' : ''}` : '· tout automatique';
+  }
+  $('#m3Expert').addEventListener('toggle', renderExpert);
+  $('#m3ExpertQ').addEventListener('input', (e) => { expertQuery = e.target.value; renderExpert(); });
+  $('#m3ExpertReset').addEventListener('click', () => { st.job.expert = {}; save(); invalidate(); renderExpert(); });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (!el.dataset || !el.dataset.j) return;
+    if (!el.dataset || !el.dataset.j || el.closest('#m3ExpertFields')) return;
     let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
     if (el.type === 'number' && !Number.isFinite(v)) return;
     st.job[el.dataset.j] = v;
     if (['layerHeight', 'walls', 'infill', 'pattern', 'topLayers', 'bottomLayers'].includes(el.dataset.j)) st.job.quality = 'custom';
     save(); fillJob(); invalidate();
-    if (['support', 'supportAngle', 'adhesion'].includes(el.dataset.j)) refreshView();
+    if (['support', 'supportAngle', 'adhesion', 'overhangPrintable'].includes(el.dataset.j)) refreshView();
   });
   $('#m3Quality').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -531,7 +567,7 @@ export function initModel3D(ctx) {
         ? [{ fil: materialProfile(calib.matId, printer()), color: calib.color, slot: 0 }]
         : st.slots.slice(0, 4).map((s, i) => ({ fil: slotFil(i), color: s.color, slot: i }));
       const jobEff = calib
-        ? { ...st.job, support: 'none', layerHeight: 0.2, ...calib.test.job, printer: printer() }
+        ? { ...st.job, support: 'none', overhangPrintable: false, expert: {}, layerHeight: 0.2, ...calib.test.job, printer: printer() }
         : { ...st.job, printer: printer() };
       const prep = prepareSlice(objects, jobEff, slots, canvasOn());
       prep.warnings.forEach(addWarn);

@@ -282,7 +282,7 @@ ${fig('relief-couches', 'Aperçu couche par couche après tranchage')}
     html: `
 <p>L'onglet <b>Modèle 3D</b> tranche des fichiers <b>STL</b>, <b>3MF</b> et <b>OBJ</b> avec <b>CuraEngine</b> (le moteur de Cura), exécuté sur l'appareil. Le G-code est ensuite adapté à Klipper (Centauri Carbon et K1).</p>
 ${fig('m3-pieces', 'Onglet Modèle 3D : deux objets, deux filaments, sur la Centauri Carbon')}
-${see('m3-open', 'm3-move', 'm3-orient', 'm3-support', 'm3-filament', 'm3-canvas', 'm3-quality', 'm3-slice')}`,
+${see('m3-open', 'm3-move', 'm3-orient', 'm3-support', 'm3-filament', 'm3-canvas', 'm3-quality', 'm3-expert', 'm3-slice')}`,
   },
   {
     id: 'm3-open', title: 'Ouvrir des fichiers 3D', parent: 'm3',
@@ -323,17 +323,19 @@ ${tip('Une barre, un crochet ou une patte de fixation doivent presque toujours �
   },
   {
     id: 'm3-support', title: 'Supports et adhérence', parent: 'm3',
-    keywords: ['supports', 'arborescents', 'tree', 'classiques', 'angle de surplomb', 'depuis le plateau', 'jupe', 'bordure', 'brim', 'adhérence', 'interface', 'première couche', 'écrasée', 'squish'],
+    keywords: ['supports', 'arborescents', 'tree', 'classiques', 'posés sur la pièce', 'partent de la pièce', 'semelle', 'surplombs imprimables', 'cône', 'angle de surplomb', 'depuis le plateau', 'jupe', 'bordure', 'brim', 'adhérence', 'interface', 'première couche', 'écrasée', 'squish'],
     html: `
 <table class="htab">
 <tr><th>Réglage</th><th>Défaut</th><th>Détail</th></tr>
-<tr><td>Supports</td><td>Auto · arborescents</td><td><b>Arborescents</b> : branches qui touchent peu la pièce, faciles à retirer. <b>Classiques</b> : colonnes en zigzag, pour les grands surplombs plats. <b>Aucun</b>.</td></tr>
+<tr><td>Supports</td><td>Arborescents</td><td><b>Arborescents</b> : branches qui touchent peu la pièce, faciles à retirer ; elles contournent la pièce pour descendre jusqu'au plateau. <b>Posés sur la pièce</b> : supports droits qui <b>partent de la pièce</b>, juste sous le surplomb, au lieu de descendre au plateau ; une semelle d'interface protège la surface où ils s'appuient. Beaucoup moins de matière quand un surplomb se trouve au-dessus d'une autre partie de la pièce. <b>Classiques</b> : colonnes en zigzag, sur le plateau et sur la pièce, pour les grands surplombs plats. <b>Aucun</b>.</td></tr>
 <tr><td>Angle de surplomb</td><td>50°</td><td>Une face penchée au-delà de cet angle (par rapport à la verticale) reçoit un support.</td></tr>
-<tr><td>Depuis le plateau uniquement</td><td>non</td><td>Interdit les supports posés sur la pièce elle-même.</td></tr>
+<tr><td>Depuis le plateau uniquement</td><td>non</td><td>Supports classiques seulement : interdit les supports posés sur la pièce elle-même.</td></tr>
+<tr><td>Rendre les surplombs imprimables</td><td>non</td><td>Comme dans Cura : la pièce est élargie en cône sous chaque surplomb plus penché que l'angle choisi, pour qu'il s'imprime sans support. La forme change (matière ajoutée sous les surplombs) : à réserver aux pièces où cela ne gêne pas.</td></tr>
 <tr><td>Adhérence</td><td>Automatique</td><td>Jupe (une boucle autour), bordure / brim (collerette qui tient la pièce), ou aucune. En automatique : bordure pour le nylon et le TPU, jupe sinon. L'aperçu s'affiche en bleu sur le plateau dès le choix, puis dans la vue <i>Couches</i> après tranchage.</td></tr>
 <tr><td>1re couche</td><td>Écrasée</td><td>Normale, écrasée (débit +10 %, lignes 15 % plus larges) ou très écrasée (+18 %, +25 %) : la première couche est pressée contre le plateau pour mieux accrocher. Si elle reste trop ronde, baisser aussi le décalage Z sur l'imprimante.</td></tr>
 </table>
-<p>Les supports ont une <b>interface</b> dense sous la pièce (surface plus nette) et un écart d'une couche pour se détacher facilement.</p>`,
+<p>Les supports ont une <b>interface</b> dense sous la pièce (surface plus nette) et un écart d'une couche pour se détacher facilement. Densité, motif, écarts, supports coniques, bordure des supports et réglages des arbres : <i>Réglages experts › Supports</i>.</p>
+${tip('Pour limiter les supports : orientez d’abord avec « Moins de supports », puis choisissez « Posés sur la pièce » si un surplomb surplombe la pièce elle-même. Les arborescents de CuraEngine passent toujours par le plateau quand un chemin existe.')}`,
   },
   {
     id: 'm3-filament', title: 'Imprimante et filament', parent: 'm3',
@@ -377,7 +379,36 @@ ${tip('Chaque couche où deux couleurs se côtoient coûte un changement (enviro
 <tr><td><b>Solide</b> (défaut)</td><td>0,20 mm</td><td>4</td><td>5 / 5</td><td>40 % gyroïde</td></tr>
 <tr><td>Résistance max</td><td>0,20 mm</td><td>6</td><td>6 / 6</td><td>60 % gyroïde</td></tr>
 </table>
-<p>Ce qui rend une pièce solide, dans l'ordre : l'<b>orientation</b>, le nombre de <b>parois</b> (elles portent l'essentiel des efforts), puis le <b>remplissage</b>. Le motif <b>gyroïde</b> résiste à peu près autant dans toutes les directions.</p>`,
+<p>Ce qui rend une pièce solide, dans l'ordre : l'<b>orientation</b>, le nombre de <b>parois</b> (elles portent l'essentiel des efforts), puis le <b>remplissage</b>. Le motif <b>gyroïde</b> résiste à peu près autant dans toutes les directions.</p>
+<p>Pour aller plus loin : <b>Réglages experts</b>, sous les préréglages (voir l'article suivant).</p>`,
+  },
+  {
+    id: 'm3-expert', title: 'Réglages experts (comme Cura)', parent: 'm3',
+    keywords: ['expert', 'Cura', 'réglages avancés', 'lissage', 'ironing', 'jointure', 'couture', 'seam', 'pont', 'bridge', 'couches adaptatives', 'remplissage progressif', 'fuzzy skin', 'texture', 'mode vase', 'spirale', 'accélération', 'jerk', 'combing', 'patte d’éléphant', 'expansion horizontale', 'supports coniques'],
+    html: `
+<p>Sous <i>Qualité et solidité</i>, <b>Réglages experts</b> ouvre les réglages de Cura, rangés dans les mêmes catégories que Cura 5. Seuls ceux que le CuraEngine intégré sait appliquer sont proposés (une centaine) :</p>
+<table class="htab">
+<tr><th>Catégorie</th><th>Exemples</th></tr>
+<tr><td>Qualité</td><td>hauteur de la 1re couche, largeurs de ligne par élément, couches adaptatives</td></tr>
+<tr><td>Parois</td><td>paroi externe en premier, paroi supplémentaire une couche sur deux, position de la jointure Z, expansion horizontale, compensation de la patte d'éléphant, expansion des trous, vitesse des parois en surplomb</td></tr>
+<tr><td>Dessus / dessous</td><td>couches de surface supérieure, motifs, <b>lissage</b> (ironing) et ses réglages</td></tr>
+<tr><td>Remplissage</td><td>parois du remplissage, remplissage progressif, couches de remplissage plus épaisses, remplissage seulement sous les surfaces</td></tr>
+<tr><td>Vitesse et accélérations</td><td>couches de démarrage lentes, petits détails, accélérations et jerk</td></tr>
+<tr><td>Déplacements</td><td>détour (combing), évitement des pièces et supports, rétraction au changement de couche</td></tr>
+<tr><td>Supports</td><td>motif, densité, parois, écarts, supports coniques, toit et semelle d'interface, bordure, réglages des arbres</td></tr>
+<tr><td>Adhérence</td><td>lignes de jupe, largeur, lignes et écart de la bordure</td></tr>
+<tr><td>Ponts</td><td>vitesses, débits, densité et ventilateur des ponts</td></tr>
+<tr><td>Modes spéciaux</td><td>mode vase (spirale), une pièce après l'autre, mode surface</td></tr>
+<tr><td>Expérimental</td><td>surplombs imprimables, surface texturée (fuzzy skin), petits trous, tolérance de découpe</td></tr>
+</table>
+<ul>
+<li>Un champ <b>vide</b> reste <b>automatique</b> : la valeur utilisée est affichée en gris (celle que calcule l'application d'après l'imprimante et le filament, sinon celle de Cura).</li>
+<li>Un réglage modifié est entouré de couleur ; le nombre de réglages modifiés s'affiche sur chaque catégorie et en tête du panneau.</li>
+<li>La <b>recherche</b> trouve un réglage par le début d'un mot (« lissage », « jointure », « pont »…).</li>
+<li><b>Tout remettre en automatique</b> efface tous les réglages experts.</li>
+</ul>
+<p>Les réglages propres au filament (températures, débits par élément, vitesses, rétraction avancée, roue libre, refroidissement) se règlent dans l'onglet <b>Filaments</b>, mode expert. Les impressions de calibration ignorent les réglages experts pour rester comparables.</p>
+${tip('« Une pièce après l’autre » et le mode vase changent beaucoup le tranchage : pièces basses et bien espacées pour le premier, une seule paroi et pas de dessus pour le second.')}`,
   },
   {
     id: 'm3-slice', title: 'Trancher, vérifier, envoyer', parent: 'm3',
@@ -431,7 +462,8 @@ ${fig('m3-couches', 'Aperçu des couches en multicolore : filament 1, filament 2
   <li><i>Débit</i> : multiplicateur (%), débit volumique max, avance de pression, densité ;</li>
   <li><i>Vitesses</i> : paroi externe, parois internes, remplissage, dessus/dessous, supports, 1re couche, déplacements, accélération max — le débit de chaque vitesse est affiché, en rouge s'il dépasse le débit max ;</li>
   <li><i>Rétraction</i> : longueur, vitesse, levée Z ;</li>
-  <li><i>Refroidissement</i> : ventilateur, ventilateur max, couches sans ventilateur.</li>
+  <li><i>Refroidissement</i> : ventilateur, ventilateur max, couches sans ventilateur ;</li>
+  <li>réglages avancés façon Cura, vides = automatiques : <i>Températures</i> (attente, caisson), <i>Débit par élément</i> (paroi externe, parois internes, dessus/dessous, remplissage, supports, tour de purge), <i>Vitesses</i> (surface supérieure, interface de support, tour de purge, déplacements de 1re couche, jupe/bordure), <i>Rétraction</i> (ré-amorçage, amorçage supplémentaire, déplacement min, nombre max, roue libre / coasting), <i>Refroidissement</i> (ventilateur de 1re couche, durée min de couche, vitesse min, relever la tête).</li>
   </ul></li>
 </ol>
 ${fig('filaments', 'Onglet Filaments, mode rapide : la vitesse choisie donne le débit et la température')}

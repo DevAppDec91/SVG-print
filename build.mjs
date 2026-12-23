@@ -26,7 +26,7 @@ const curaPatch = {
 };
 await esbuild.build({ ...common, entryPoints: ['src/model3d/engine.js'], outfile: 'www/engine3d.js', format: 'iife', plugins: [curaPatch] });
 await esbuild.build({ ...common, entryPoints: ['src/app.css'], outfile: 'www/app.css', loader: { '.woff2': 'file', '.woff': 'file' }, assetNames: 'fonts/[name]' });
-const version = `1.0.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
+const version = `1.1.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
 fs.writeFileSync('www/index.html', fs.readFileSync('src/index.html', 'utf8').replaceAll('__VERSION__', version));
 fs.copyFileSync('src/vector/vector.html', 'www/vector.html');
 fs.cpSync('src/help/img', 'www/help/img', { recursive: true });

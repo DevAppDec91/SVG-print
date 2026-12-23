@@ -15,7 +15,7 @@ const RUBRIQUES = [
   ['05-supports.md', 'supports', '5. Supports'],
   ['06-filaments.md', 'filaments', '6. Filaments'],
 ];
-const version = process.env.FICHES_VERSION || `1.0.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
+const version = process.env.FICHES_VERSION || `1.1.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const strip = (s) => s.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"');

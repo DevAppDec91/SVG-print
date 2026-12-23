@@ -9,8 +9,11 @@ android {
         targetSdk = 36
         // Numéro de version augmenté à chaque compilation GitHub : Android accepte la mise à jour
         def runNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
-        versionCode 1 + runNumber
-        versionName '1.0.' + runNumber
+        // Minutes écoulées depuis 1970 : augmente toujours, même si le dépôt change (le compteur
+        // de compilations GitHub, lui, repart de 1 et Android refuse alors la mise à jour)
+        def buildMinutes = System.currentTimeMillis().intdiv(60000) as int
+        versionCode buildMinutes
+        versionName '1.1.' + runNumber
     }
     // Clé de signature FIXE : chaque nouvelle version s'installe par-dessus l'ancienne.
     // (Variables FICHES_KEYSTORE_* pour utiliser une autre clé.)

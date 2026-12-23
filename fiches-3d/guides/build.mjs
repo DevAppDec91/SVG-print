@@ -7,7 +7,7 @@ import path from 'path';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const data = path.join(here, 'data');
 const out = path.join(here, '..', 'web', 'guides');
-const version = process.env.FICHES_VERSION || `1.0.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
+const version = process.env.FICHES_VERSION || `1.1.${process.env.GITHUB_RUN_NUMBER || 'dev'}`;
 
 const books = JSON.parse(fs.readFileSync(path.join(data, 'books.json'), 'utf8'));
 fs.rmSync(out, { recursive: true, force: true });

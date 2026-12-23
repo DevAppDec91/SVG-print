@@ -46,7 +46,7 @@ node build.mjs
 cd android && ./gradlew assembleRelease
 ```
 
-L'APK est signé avec la clé fixe `android/fiches3d.keystore` (mot de passe `fiches3d`), pour que chaque version s'installe par-dessus la précédente. Pour une autre clé : variables `FICHES_KEYSTORE_FILE`, `FICHES_KEYSTORE_PASSWORD`, `FICHES_KEY_ALIAS`, `FICHES_KEY_PASSWORD`.
+L'APK est signé avec une clé fixe, pour que chaque version s'installe par-dessus la précédente. La clé n'est pas dans le dépôt : la compilation GitHub la lit dans les secrets `FICHES_KEYSTORE_BASE64` (fichier de clé en base64) et `FICHES_KEYSTORE_PASSWORD`. En local : fichier `android/fiches3d.keystore` (non versionné) et variable `FICHES_KEYSTORE_PASSWORD`.
 
 ## Structure
 

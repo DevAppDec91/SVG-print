@@ -31,9 +31,26 @@ jobs:
           java -cp /tmp/core CoreSelfTest ../samples /tmp/step
       - name: Validation OpenCascade des STEP produits par le cœur Java
         run: python python/tests/check_step.py /tmp/step/*.step
+      # Clé de signature : secrets GitHub (Settings › Secrets and variables › Actions), plus jamais dans le dépôt
+      - name: Clé de signature
+        env:
+          KS_B64: ${{ secrets.STL2STEP_KEYSTORE_BASE64 }}
+          KS_PW: ${{ secrets.STL2STEP_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PW" ]; then
+            echo "::error::Secrets STL2STEP_KEYSTORE_BASE64 et STL2STEP_KEYSTORE_PASSWORD manquants (Settings › Secrets and variables › Actions)"; exit 1
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/stl2step.keystore"
+          echo "STL2STEP_KEYSTORE_FILE=$RUNNER_TEMP/stl2step.keystore" >> "$GITHUB_ENV"
       - name: Compiler l'APK
         working-directory: stl2step/android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+        env: { STL2STEP_KEYSTORE_PASSWORD: '${{ secrets.STL2STEP_KEYSTORE_PASSWORD }}' }
+      # Même clé que les versions déjà installées : sinon l'APK ne s'installerait pas par-dessus
+      - name: Vérifier la clé de signature
+        run: |
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee /tmp/cert.txt | head -3
+          grep -qi "SHA-256 digest: 7515d8b0981861be33c2a1edee831da79f4ee5840c14fd1f5e3410242f3e91c9" /tmp/cert.txt || { echo "::error::APK signée avec une autre clé que les versions précédentes (secrets à vérifier)"; exit 1; }
       - name: Préparer les fichiers
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk STL2STEP-android.apk

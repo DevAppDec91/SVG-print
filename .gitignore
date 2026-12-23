@@ -13,3 +13,6 @@ stl2step/android/.gradle/
 stl2step/STL2STEP-*
 __pycache__/
 .pytest_cache/
+# Clés de signature Android : uniquement dans les secrets GitHub
+*.keystore
+*.jks

@@ -24,9 +24,26 @@ jobs:
         run: node build.mjs
       - name: Guides illustrés en fichier HTML unique (images incluses)
         run: pip install --quiet pillow && python guides/tools/single.py web/guides/index.html Guides3D.html
+      # Clé de signature : secrets GitHub (Settings › Secrets and variables › Actions), plus jamais dans le dépôt
+      - name: Clé de signature
+        env:
+          KS_B64: ${{ secrets.FICHES_KEYSTORE_BASE64 }}
+          KS_PW: ${{ secrets.FICHES_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PW" ]; then
+            echo "::error::Secrets FICHES_KEYSTORE_BASE64 et FICHES_KEYSTORE_PASSWORD manquants (Settings › Secrets and variables › Actions)"; exit 1
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/fiches3d.keystore"
+          echo "FICHES_KEYSTORE_FILE=$RUNNER_TEMP/fiches3d.keystore" >> "$GITHUB_ENV"
       - name: Compiler l'APK
         working-directory: fiches-3d/android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+        env: { FICHES_KEYSTORE_PASSWORD: '${{ secrets.FICHES_KEYSTORE_PASSWORD }}' }
+      # Même clé que les versions déjà installées : sinon l'APK ne s'installerait pas par-dessus
+      - name: Vérifier la clé de signature
+        run: |
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee /tmp/cert.txt | head -3
+          grep -qi "SHA-256 digest: bdaf70b732514515adea2fa309a3aa1a54d8167d25b9eb6bda0aa81db8e9ba66" /tmp/cert.txt || { echo "::error::APK signée avec une autre clé que les versions précédentes (secrets à vérifier)"; exit 1; }
       - name: Préparer les fichiers
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk Fiches3D-android.apk

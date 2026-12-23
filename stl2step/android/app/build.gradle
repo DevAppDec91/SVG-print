@@ -16,10 +16,12 @@ android {
     // (Variables STL2STEP_KEYSTORE_* pour utiliser une autre clé.)
     signingConfigs {
         stl2step {
-            storeFile file(System.getenv('STL2STEP_KEYSTORE_FILE') ?: '../stl2step.keystore')
-            storePassword System.getenv('STL2STEP_KEYSTORE_PASSWORD') ?: 'stl2step'
-            keyAlias System.getenv('STL2STEP_KEY_ALIAS') ?: 'stl2step'
-            keyPassword System.getenv('STL2STEP_KEY_PASSWORD') ?: 'stl2step'
+            // Clé et mot de passe fournis par les secrets GitHub (STL2STEP_KEYSTORE_BASE64, STL2STEP_KEYSTORE_PASSWORD) ;
+            // en local : fichier ../stl2step.keystore (non versionné) et variable STL2STEP_KEYSTORE_PASSWORD.
+            storeFile file(System.getenv("STL2STEP_KEYSTORE_FILE") ?: "../stl2step.keystore")
+            storePassword System.getenv("STL2STEP_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("STL2STEP_KEY_ALIAS") ?: "stl2step"
+            keyPassword System.getenv("STL2STEP_KEY_PASSWORD") ?: System.getenv("STL2STEP_KEYSTORE_PASSWORD")
         }
     }
     buildTypes {

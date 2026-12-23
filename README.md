@@ -113,3 +113,16 @@ un tag `v1.0.0` publie une release avec les deux fichiers.
 - Le téléphone ou le PC doit être sur le même réseau que l'imprimante.
 - K1 : Moonraker doit être accessible (firmware récent ou mod root). Si l'authentification Moonraker est activée, l'envoi sera refusé.
 - Centauri Carbon : l'identifiant de carte mère est détecté automatiquement ; s'il ne l'est pas (imprimante en pause/erreur), utilisez *Rechercher* ou saisissez-le.
+
+## Signature de l'APK Android
+
+L'APK est toujours signé avec la même clé, pour s'installer par-dessus la version précédente. La clé n'est pas dans le dépôt : la compilation GitHub la lit dans les secrets du dépôt (*Settings › Secrets and variables › Actions*) :
+
+| Application | Secrets |
+|---|---|
+| SVG2Print | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` |
+| Fiches 3D | `FICHES_KEYSTORE_BASE64`, `FICHES_KEYSTORE_PASSWORD` |
+| STL2STEP | `STL2STEP_KEYSTORE_BASE64`, `STL2STEP_KEYSTORE_PASSWORD` |
+
+`…_BASE64` contient le fichier de clé encodé en base64 (`base64 -w0 fichier.keystore`). La compilation vérifie l'empreinte du certificat et refuse une APK signée avec une autre clé.
+

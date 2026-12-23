@@ -16,10 +16,12 @@ android {
     // (Variables FICHES_KEYSTORE_* pour utiliser une autre clé.)
     signingConfigs {
         fiches3d {
-            storeFile file(System.getenv('FICHES_KEYSTORE_FILE') ?: '../fiches3d.keystore')
-            storePassword System.getenv('FICHES_KEYSTORE_PASSWORD') ?: 'fiches3d'
-            keyAlias System.getenv('FICHES_KEY_ALIAS') ?: 'fiches3d'
-            keyPassword System.getenv('FICHES_KEY_PASSWORD') ?: 'fiches3d'
+            // Clé et mot de passe fournis par les secrets GitHub (FICHES_KEYSTORE_BASE64, FICHES_KEYSTORE_PASSWORD) ;
+            // en local : fichier ../fiches3d.keystore (non versionné) et variable FICHES_KEYSTORE_PASSWORD.
+            storeFile file(System.getenv("FICHES_KEYSTORE_FILE") ?: "../fiches3d.keystore")
+            storePassword System.getenv("FICHES_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("FICHES_KEY_ALIAS") ?: "fiches3d"
+            keyPassword System.getenv("FICHES_KEY_PASSWORD") ?: System.getenv("FICHES_KEYSTORE_PASSWORD")
         }
     }
     buildTypes {

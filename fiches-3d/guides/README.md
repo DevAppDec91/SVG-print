@@ -15,7 +15,7 @@ Les trois guides PDF, consultables **sans connexion** dans l'appli Fiches 3D (me
 
 ## Télécharger
 
-Page **Releases** du dépôt, version « Fiches impression 3D » (tag `fiches-3d`) :
+Page **[Releases](https://github.com/DevAppDec91/SVG-print/releases/tag/fiches-3d)** du dépôt, version « Fiches impression 3D » (tag `fiches-3d`) :
 
 - `Fiches3D-android.apk` : l'appli Fiches 3D, guides compris.
 - `Guides3D.html` : les 3 guides en un seul fichier à ouvrir dans n'importe quel navigateur (images incluses, environ 55 Mo).

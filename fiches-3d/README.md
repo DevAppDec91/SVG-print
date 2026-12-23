@@ -16,7 +16,7 @@ Recherche plein texte, mode sombre, taille du texte réglable, sommaire par fich
 
 ## Télécharger
 
-Page **Releases** du dépôt, version « Fiches impression 3D » (tag `fiches-3d`), mise à jour à chaque modification :
+Page **[Releases](https://github.com/DevAppDec91/SVG-print/releases/tag/fiches-3d)** du dépôt, version « Fiches impression 3D » (tag `fiches-3d`), mise à jour à chaque modification :
 
 - `Fiches3D-android.apk` — appli Android (Android 7 et plus, aucune permission).
 - `Fiches3D.html` — fichier unique à ouvrir dans n'importe quel navigateur (fiches seules).

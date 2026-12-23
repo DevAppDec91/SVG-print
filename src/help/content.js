@@ -86,10 +86,10 @@ ${tip('<b>Haute vitesse ou standard</b> : choisissez « Standard (50 mm/s) » po
     id: 'install', title: 'Installation et mises à jour', parent: 'intro',
     keywords: ['installer', 'APK', 'Windows', 'exe', 'mise à jour', 'SmartScreen', 'GitHub', 'Releases', 'portable'],
     html: `
-<p>Les versions sont compilées automatiquement sur GitHub et publiées dans la page <b>Releases</b> du dépôt <code>DevAppDec91/SVG-print</code> (version « latest »).</p>
+<p>Les versions sont compilées automatiquement sur GitHub et publiées dans la page <a href="https://github.com/DevAppDec91/SVG-print/releases/tag/latest" target="_blank" rel="noopener"><b>Releases</b></a> du dépôt <code>DevAppDec91/SVG-print</code> (version « latest ») : <a href="https://github.com/DevAppDec91/SVG-print/releases/tag/latest" target="_blank" rel="noopener">github.com/DevAppDec91/SVG-print/releases/tag/latest</a></p>
 <h4>Android</h4>
 <ol>
-<li>Sur le téléphone, ouvrir la page Releases et télécharger <b>SVG2Print-android.apk</b>.</li>
+<li>Sur le téléphone, ouvrir la page <a href="https://github.com/DevAppDec91/SVG-print/releases/tag/latest" target="_blank" rel="noopener">Releases</a> et télécharger <b>SVG2Print-android.apk</b>.</li>
 <li>Ouvrir le fichier ; Android demande d'autoriser l'installation depuis cette source (l'appli ne vient pas du Play Store).</li>
 <li>Les versions suivantes s'installent <b>par-dessus</b> : la signature est fixe et le numéro de version augmente à chaque compilation, les réglages sont conservés.</li>
 </ol>
@@ -736,7 +736,7 @@ ${warn('Ne jamais ouvrir dans la box (NAT/PAT, DMZ) les ports des imprimantes ou
 <tr><td>Capacitor (Android), Electron (Windows)</td><td>MIT</td></tr>
 <tr><td>fflate (lecture 3MF), esbuild</td><td>MIT</td></tr>
 </table>
-<p>Les G-code de début et de fin, ainsi que le changement de filament CANVAS (<code>M6211</code>), reprennent les profils officiels ElegooSlicer / OrcaSlicer. Le guide PDF (<b>SVG2Print-Guide.pdf</b>, dans la page Releases du dépôt) reprend le contenu de cette aide, avec un sommaire paginé.</p>`,
+<p>Les G-code de début et de fin, ainsi que le changement de filament CANVAS (<code>M6211</code>), reprennent les profils officiels ElegooSlicer / OrcaSlicer. Le guide PDF (<b>SVG2Print-Guide.pdf</b>, dans la page <a href="https://github.com/DevAppDec91/SVG-print/releases/tag/latest" target="_blank" rel="noopener">Releases</a> du dépôt) reprend le contenu de cette aide, avec un sommaire paginé.</p>`,
   },
 ];
 

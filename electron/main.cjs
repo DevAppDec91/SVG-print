@@ -1,5 +1,5 @@
 // Processus principal Windows (Electron) : fenêtre + réseau sans restriction CORS.
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const dgram = require('dgram');
@@ -13,6 +13,11 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
   Menu.setApplicationMenu(null);
+  // Liens web (page Releases…) : navigateur de l'ordinateur, pas une fenêtre de l'appli
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
   win.loadFile(path.join(__dirname, '..', 'www', 'index.html'));
 }
 

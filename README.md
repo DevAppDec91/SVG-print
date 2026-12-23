@@ -14,6 +14,16 @@ Le dépôt contient aussi deux projets indépendants : [`fiches-3d/`](fiches-3d/
 La surveillance est un écran Android natif (Kotlin/Compose) qui garde son service en arrière-plan et ses notifications.
 Elle se règle dans son propre écran *Réglages* (IP des imprimantes, prises Tapo) ; le plan d'adresses et la configuration Livebox sont dans [docs/GUIDE-surveillance.md](docs/GUIDE-surveillance.md).
 
+## Télécharger
+
+**[Page de la dernière version](https://github.com/DevAppDec91/SVG-print/releases/tag/latest)**, mise à jour à chaque modification de `main` :
+
+- **Android** : [SVG2Print-android.apk](https://github.com/DevAppDec91/SVG-print/releases/download/latest/SVG2Print-android.apk)
+- **Windows** : [installateur](https://github.com/DevAppDec91/SVG-print/releases/download/latest/SVG2Print-Setup-1.0.0.exe) ou [version portable](https://github.com/DevAppDec91/SVG-print/releases/download/latest/SVG2Print-Portable-1.0.0.exe)
+- **Guide PDF** : [SVG2Print-Guide.pdf](https://github.com/DevAppDec91/SVG-print/releases/download/latest/SVG2Print-Guide.pdf)
+
+Projets indépendants : [Fiches 3D](https://github.com/DevAppDec91/SVG-print/releases/tag/fiches-3d) et [STL2STEP](https://github.com/DevAppDec91/SVG-print/releases/tag/stl2step).
+
 ## Aide et guide PDF
 
 - Onglet **Aide** dans l'application, à la manière d'un fichier .chm : sommaire en arbre, index, recherche plein texte avec surlignage, précédent/suivant, impression. Les boutons **?** de chaque étape (et la touche F1) ouvrent le sujet correspondant.

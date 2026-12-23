@@ -28,7 +28,7 @@ section, coordonnées dans le plan de coupe, à décalquer dans la CAO.
 
 ## Télécharger
 
-Page **Releases** du dépôt, version « STL2STEP » (tag `stl2step`), recompilée à chaque modification sur `main` :
+Page **[Releases](https://github.com/DevAppDec91/SVG-print/releases/tag/stl2step)** du dépôt, version « STL2STEP » (tag `stl2step`), recompilée à chaque modification sur `main` :
 
 - `STL2STEP-android.apk` — appli Android (aucune permission).
 - `STL2STEP-python.zip` — appli Python.

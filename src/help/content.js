@@ -86,7 +86,7 @@ ${tip('<b>Haute vitesse ou standard</b> : choisissez « Standard (50 mm/s) » po
     id: 'install', title: 'Installation et mises à jour', parent: 'intro',
     keywords: ['installer', 'APK', 'Windows', 'exe', 'mise à jour', 'SmartScreen', 'GitHub', 'Releases', 'portable'],
     html: `
-<p>Les versions sont compilées automatiquement sur GitHub et publiées dans la page <b>Releases</b> du dépôt <code>decmike91/3d</code> (version « latest »).</p>
+<p>Les versions sont compilées automatiquement sur GitHub et publiées dans la page <b>Releases</b> du dépôt <code>DevAppDec91/SVG-print</code> (version « latest »).</p>
 <h4>Android</h4>
 <ol>
 <li>Sur le téléphone, ouvrir la page Releases et télécharger <b>SVG2Print-android.apk</b>.</li>
@@ -727,7 +727,7 @@ ${warn('Ne jamais ouvrir dans la box (NAT/PAT, DMZ) les ports des imprimantes ou
     id: 'about', title: 'À propos et licences', parent: null,
     keywords: ['à propos', 'version', 'licence', 'AGPL', 'CuraEngine', 'three.js', 'Clipper', 'sources', 'GitHub'],
     html: `
-<p><b>SVG2Print</b> réunit trois projets : <i>Trait Fin</i> (vectorisation), <i>SVG2Print</i> (relief SVG et tranchage 3D) et <i>PrintMonitor</i> (surveillance Android). Code source : dépôt GitHub <code>decmike91/3d</code>.</p>
+<p><b>SVG2Print</b> réunit trois projets : <i>Trait Fin</i> (vectorisation), <i>SVG2Print</i> (relief SVG et tranchage 3D) et <i>PrintMonitor</i> (surveillance Android). Code source : dépôt GitHub <code>DevAppDec91/SVG-print</code>.</p>
 <table class="htab">
 <tr><th>Composant</th><th>Licence</th></tr>
 <tr><td>CuraEngine (paquet <code>cura-wasm</code>)</td><td>AGPL-3.0</td></tr>

@@ -95,7 +95,7 @@ app.whenReady().then(async () => {
       }
       const i0 = g.indexOf(';LAYER:0'), i1 = g.indexOf(';LAYER:1');
       return { supMin: Math.min(...supZ), n: supZ.length, skirt: Math.round(skirt), fan0: (g.slice(i0, i1).match(/M106 S(\\d+)/) || [])[1] };`);
-    check(done && r.supMin >= 8, `G-code : supports à partir de ${r.supMin} mm (sur la marche), ${r.n} mouvements`);
+    check(done && r.supMin >= 8.5, `G-code : supports à partir de ${r.supMin} mm (sur la marche), ${r.n} mouvements`);
     check(r.skirt > 3.5 * 2 * (46 + 26), `G-code : jupe de 4 tours (${r.skirt} mm)`);
     check(Math.abs(+r.fan0 - 153) <= 1, `G-code : ventilateur 1re couche du filament à 60 % (M106 S${r.fan0})`);
     await shot('expert_3d.png');

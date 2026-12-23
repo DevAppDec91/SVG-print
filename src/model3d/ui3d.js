@@ -442,7 +442,7 @@ export function initModel3D(ctx) {
     $('#m3PlateOnlyRow').hidden = st.job.support !== 'normal';
     $('#m3SupInfo').textContent = {
       tree: 'Branches qui contournent la pièce jusqu’au plateau',
-      part: 'Supports droits qui partent de la pièce juste sous le surplomb, semelle d’interface pour la protéger',
+      part: 'Supports droits qui partent de la pièce juste sous le surplomb, deux couches au-dessus de sa surface pour se détacher',
       normal: 'Supports droits, sur le plateau et sur la pièce',
       none: 'Aucun support',
     }[st.job.support] || '';

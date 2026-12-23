@@ -1,6 +1,7 @@
 // Réglages d'impression 3D → définitions et ligne de commande CuraEngine.
 import { PRINTERS } from '../core/profiles.js';
 import { cleanExpert } from './curaexpert.js';
+import { resolveCura } from './curavalues.js';
 
 // Préréglages proposés dans l'onglet Modèle 3D
 export const QUALITY = {
@@ -98,13 +99,14 @@ export function buildCura(job, tools, meshes, extra) {
     support_structure: job.support === 'tree' ? 'tree' : 'normal',
     support_type: job.support === 'part' ? 'everywhere' : job.support === 'normal' && job.supportBuildplateOnly ? 'buildplate' : 'everywhere',
     support_angle: job.supportAngle,
-    support_z_distance: h, support_top_distance: h, support_bottom_distance: h,
-    support_xy_distance: 0.8, support_xy_overrides_z: 'z_overrides_xy',
+    // Supports faciles à retirer : une couche vide sous la pièce, deux au-dessus de la pièce quand ils s'y posent,
+    // toit d'interface aéré (60 %, lignes), pas de semelle collée sur la pièce, 0,5 mm minimum contre les parois.
+    support_z_distance: h, support_top_distance: h, support_bottom_distance: Math.max(0.3, 2 * h),
+    support_xy_distance: 0.8, support_xy_distance_overhang: 0.5, support_xy_overrides_z: 'z_overrides_xy',
     support_infill_rate: 15, support_pattern: 'zigzag', support_line_width: 0.42,
-    support_interface_enable: true, support_roof_enable: true, support_bottom_enable: job.support === 'part',
-    support_bottom_height: Math.max(0.4, 2 * h), support_bottom_density: 80,
+    support_interface_enable: true, support_roof_enable: true, support_bottom_enable: false,
     conical_overhang_enabled: !!job.overhangPrintable, conical_overhang_angle: job.supportAngle,
-    support_interface_height: Math.max(0.6, 3 * h), support_interface_density: 80, support_interface_pattern: 'lines',
+    support_interface_height: Math.max(0.6, 3 * h), support_interface_density: 60, support_interface_pattern: 'lines',
     support_tree_angle: 45, support_tree_branch_diameter: 3, support_tree_branch_distance: 1,
     support_extruder_nr: 0,
     adhesion_type: adhesion, skirt_line_count: 1, skirt_gap: adh.skirtGap, brim_width: brimWidth, brim_outside_only: true,
@@ -182,10 +184,12 @@ export function buildCura(job, tools, meshes, extra) {
     overrides: { extruder_nr: { default_value: i, maximum_value: String(tools.length - 1) }, machine_nozzle_size: { default_value: 0.4 }, material_diameter: { default_value: P.filament || 1.75 } },
   }));
 
-  const val = (v) => (typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v));
+  const val = (v) => (typeof v === 'boolean' ? (v ? 'true' : 'false') : typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v));
   const args = ['slice', '-j', 'definitions/printer.def.json', '-o', 'Model.gcode'];
-  for (const [k, v] of Object.entries(g)) args.push('-s', `${k}=${val(v)}`);
-  perTool.forEach((s, i) => {
+  // Réglages dérivés recalculés comme dans Cura (densités → écarts de lignes, interfaces, épaisseurs…)
+  const R = resolveCura(g, perTool);
+  for (const [k, v] of Object.entries(R.global)) args.push('-s', `${k}=${val(v)}`);
+  R.tools.forEach((s, i) => {
     args.push(`-e${i}`);
     for (const [k, v] of Object.entries(s)) args.push('-s', `${k}=${val(v)}`);
   });

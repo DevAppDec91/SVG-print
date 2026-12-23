@@ -26,7 +26,7 @@ function layers(gcode) {
     if (l.startsWith(';LAYER:')) { cur = { z: 0, moves: [] }; out.push(cur); }
     const m = /^G[01] .*Z([\d.]+)/.exec(l); if (m) { z = +m[1]; if (cur) cur.z = z; }
     if (l.startsWith(';TYPE:')) type = l.slice(6);
-    const e = /^G1 X([\d.]+) Y([\d.]+) E/.exec(l);
+    const e = /^G1 (?:F[\d.]+ )?X([\d.]+) Y([\d.]+) (?:Z[\d.]+ )?E/.exec(l);
     if (e && cur) cur.moves.push({ type, x: +e[1], y: +e[2] });
   }
   return out;
@@ -60,6 +60,14 @@ function layers(gcode) {
   const ce = cleanExpert({ ironing_enabled: 'true', z_seam_type: 'nimporte', brim_gap: 9, skirt_line_count: '', inconnu: 3 });
   check(ce.ironing_enabled === true && !('z_seam_type' in ce) && ce.brim_gap === 1 && !('skirt_line_count' in ce) && !('inconnu' in ce), 'valeurs nettoyées (bornes, listes, champs vides = automatique)');
 
+  // ---- Formules de Cura : valeurs dérivées connues
+  const { resolveCura } = await import('../src/model3d/curavalues.js');
+  const R1 = resolveCura({ infill_sparse_density: 20, infill_pattern: 'grid', layer_height: 0.2, top_thickness: 1 }, [{}]);
+  const R2 = resolveCura({ support_infill_rate: 10, support_pattern: 'triangles', support_interface_density: 50, support_interface_pattern: 'lines' }, [{}, { support_infill_rate: 30 }]);
+  check(R1.global.infill_line_distance === 4 && R1.global.top_layers === 5 && !R1.errors.length
+    && R2.global.support_line_distance === 12 && R2.tools[1].support_line_distance === 4 && R2.global.support_roof_line_distance === 0.8 && !R2.errors.length,
+  `formules de Cura évaluées (écart remplissage 20 % grille ${R1.global.infill_line_distance} mm, couches du dessus ${R1.global.top_layers}, toit 50 % ${R2.global.support_roof_line_distance} mm)`);
+
   // ---- 2. Pièce : marche 40×20×8, pilier au fond, plateau en surplomb à 26..30 mm au-dessus de la marche
   const pos = new Float32Array([...boxTri(0, 0, 0, 40, 20, 8), ...boxTri(30, 0, 0, 40, 20, 30), ...boxTri(0, 0, 26, 40, 20, 30)]);
   const slice = async (over, filCura) => {
@@ -78,12 +86,25 @@ function layers(gcode) {
   const part = await slice({ support: 'part' });
   const tz = Math.min(...sup(tree.L).map((l) => l.z)), pz = Math.min(...sup(part.L).map((l) => l.z));
   check(tz < 1, `arborescents : partent du plateau (z ${tz} mm), ${nSup(tree.L)} mouvements`);
-  check(pz >= 8 && pz < 9, `posés sur la pièce : partent du dessus de la marche (z ${pz} mm)`);
+  check(pz >= 8.5 && pz < 9, `posés sur la pièce : partent du dessus de la marche, 2 couches vides au-dessus (z ${pz} mm)`);
   check(nSup(part.L) < nSup(tree.L) / 3, `posés sur la pièce : ${nSup(part.L)} mouvements de support contre ${nSup(tree.L)}`);
-  const floor = part.L.filter((l) => l.z < 10 && l.moves.some((m) => m.type === 'SUPPORT-INTERFACE'));
-  check(floor.length >= 1, `semelle d’interface sur la pièce (${floor.length} couche(s) entre 8 et 10 mm)`);
+  const floor = part.L.filter((l) => l.z < 12 && l.moves.some((m) => m.type === 'SUPPORT-INTERFACE'));
+  check(floor.length === 0, 'pas de semelle dense collée sur la pièce (support facile à retirer)');
+  // Toit d'interface aéré : ~60 % de densité (lignes), et non plein ; une seule couche vide sous la pièce
+  const len = (l, re) => { let n = 0, p = null; for (const m of l.moves) { if (p && re.test(m.type) && Math.hypot(m.x - p.x, m.y - p.y) < 40) n += Math.hypot(m.x - p.x, m.y - p.y); p = m; } return n; };
+  const roofL = part.L.filter((l) => l.moves.some((m) => m.type === 'SUPPORT-INTERFACE'));
+  const roofTop = roofL[roofL.length - 1];
+  const dens = len(roofTop, /INTERFACE/) * 0.42 / (30 * 20);
+  check(dens > 0.4 && dens < 0.75, `toit d’interface à ${Math.round(dens * 100)} % (lignes espacées, se décolle)`);
+  const slabFirst = part.L.find((l) => l.z > 26 && l.moves.some((m) => /WALL/.test(m.type) && m.x < 138));
+  check(slabFirst && Math.abs(slabFirst.z - roofTop.z - 0.4) < 0.01, `une couche vide entre le support (${roofTop.z} mm) et la pièce (${slabFirst && slabFirst.z} mm)`);
   const lowPart = part.L.filter((l) => l.z < 8).some((l) => l.moves.some((m) => /SUPPORT/.test(m.type)));
   check(!lowPart, 'aucun support sous 8 mm : rien ne descend au plateau');
+
+  // ---- Densité de remplissage réellement appliquée (réglages dérivés recalculés comme Cura)
+  const fillLen = async (infill) => { const r = await slice({ support: 'none', infill, pattern: 'grid' }); const l = r.L.find((x) => Math.abs(x.z - 5) < 0.11); return len(l, /FILL/); };
+  const f20 = await fillLen(20), f60 = await fillLen(60);
+  check(f60 / f20 > 2.5 && f60 / f20 < 3.5, `remplissage 20 % → 60 % : ${Math.round(f20)} → ${Math.round(f60)} mm de lignes (×${(f60 / f20).toFixed(1)})`);
 
   // ---- 3. Surplombs rendus imprimables : la pièce s'élargit sous le plateau, sans support
   const none = await slice({ support: 'none' });

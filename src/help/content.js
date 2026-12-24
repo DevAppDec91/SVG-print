@@ -323,18 +323,28 @@ ${tip('Une barre, un crochet ou une patte de fixation doivent presque toujours �
   },
   {
     id: 'm3-support', title: 'Supports et adhérence', parent: 'm3',
-    keywords: ['supports', 'arborescents', 'tree', 'classiques', 'posés sur la pièce', 'partent de la pièce', 'semelle', 'surplombs imprimables', 'cône', 'angle de surplomb', 'depuis le plateau', 'jupe', 'bordure', 'brim', 'adhérence', 'interface', 'première couche', 'écrasée', 'squish'],
+    keywords: ['supports', 'arborescents', 'tree', 'classiques', 'posés sur la pièce', 'partent de la pièce', 'semelle', 'surplombs imprimables', 'cône', 'angle de surplomb', 'depuis le plateau', 'jupe', 'bordure', 'brim', 'adhérence', 'interface', 'retrait des supports', 'supports difficiles à retirer', 'décoller', 'première couche', 'écrasée', 'squish'],
     html: `
 <table class="htab">
 <tr><th>Réglage</th><th>Défaut</th><th>Détail</th></tr>
 <tr><td>Supports</td><td>Arborescents</td><td><b>Arborescents</b> : branches qui touchent peu la pièce, faciles à retirer ; elles contournent la pièce pour descendre jusqu'au plateau. <b>Posés sur la pièce</b> : supports droits qui <b>partent de la pièce</b>, juste sous le surplomb, au lieu de descendre au plateau ; ils démarrent deux couches au-dessus de la surface où ils s'appuient, pour se détacher sans arracher la pièce. Beaucoup moins de matière quand un surplomb se trouve au-dessus d'une autre partie de la pièce. <b>Classiques</b> : colonnes en zigzag, sur le plateau et sur la pièce, pour les grands surplombs plats. <b>Aucun</b>.</td></tr>
+<tr><td>Retrait des supports</td><td>Facile</td><td>Règle d'un coup l'écart, la densité et le débit des supports, pour tous les types : voir le tableau ci-dessous.</td></tr>
 <tr><td>Angle de surplomb</td><td>50°</td><td>Une face penchée au-delà de cet angle (par rapport à la verticale) reçoit un support.</td></tr>
 <tr><td>Depuis le plateau uniquement</td><td>non</td><td>Supports classiques seulement : interdit les supports posés sur la pièce elle-même.</td></tr>
 <tr><td>Rendre les surplombs imprimables</td><td>non</td><td>Comme dans Cura : la pièce est élargie en cône sous chaque surplomb plus penché que l'angle choisi, pour qu'il s'imprime sans support. La forme change (matière ajoutée sous les surplombs) : à réserver aux pièces où cela ne gêne pas.</td></tr>
 <tr><td>Adhérence</td><td>Automatique</td><td>Jupe (une boucle autour), bordure / brim (collerette qui tient la pièce), ou aucune. En automatique : bordure pour le nylon et le TPU, jupe sinon. L'aperçu s'affiche en bleu sur le plateau dès le choix, puis dans la vue <i>Couches</i> après tranchage.</td></tr>
 <tr><td>1re couche</td><td>Écrasée</td><td>Normale, écrasée (débit +10 %, lignes 15 % plus larges) ou très écrasée (+18 %, +25 %) : la première couche est pressée contre le plateau pour mieux accrocher. Si elle reste trop ronde, baisser aussi le décalage Z sur l'imprimante.</td></tr>
 </table>
-<p>Les supports ont un <b>toit d'interface</b> de 0,6 mm à 60 % sous la pièce (surface plus nette sans coller) et un écart d'une couche pour se détacher facilement ; ils restent à 0,5 mm au moins des parois. Si un support reste trop accroché, augmenter l'<i>écart au-dessus du support</i> ou baisser la <i>densité du toit</i> (Réglages experts › Supports). Densité, motif, écarts, supports coniques, bordure des supports et réglages des arbres : <i>Réglages experts › Supports</i>.</p>
+<h4>Retrait des supports</h4>
+<table class="htab">
+<tr><th>Niveau</th><th>Écart sous la pièce*</th><th>Toit</th><th>Débit</th><th>Écart mini aux parois</th><th>À choisir pour</th></tr>
+<tr><td><b>Très facile</b></td><td>0,4 mm (2 couches)</td><td>35 %</td><td>85 %</td><td>0,8 mm</td><td>PETG, supports coincés ou difficiles d'accès. Dessous plus rugueux.</td></tr>
+<tr><td><b>Facile</b></td><td>0,2 mm (1 couche)</td><td>40 %</td><td>90 %</td><td>0,7 mm</td><td>Usage courant (par défaut).</td></tr>
+<tr><td><b>Équilibré</b></td><td>0,2 mm (1 couche)</td><td>60 %</td><td>100 %</td><td>0,5 mm</td><td>Grands surplombs plats à bien soutenir.</td></tr>
+<tr><td><b>Surface soignée</b></td><td>0,2 mm (1 couche)</td><td>85 %</td><td>100 %</td><td>0,5 mm</td><td>Dessous visible. Le plus dur à retirer.</td></tr>
+</table>
+<p>* En couches de 0,2 mm. L'écart est toujours un nombre entier de couches ; la valeur réelle est affichée sous le choix.</p>
+<p>Les supports ont un <b>toit d'interface</b> sous la pièce (surface plus nette sans coller). Si un support reste trop accroché, passer au niveau plus facile. Les Réglages experts › Supports restent prioritaires sur ce choix. Densité, motif, écarts, supports coniques, bordure des supports et réglages des arbres : <i>Réglages experts › Supports</i>.</p>
 ${tip('Pour limiter les supports : orientez d’abord avec « Moins de supports », puis choisissez « Posés sur la pièce » si un surplomb surplombe la pièce elle-même. Les arborescents de CuraEngine passent toujours par le plateau quand un chemin existe.')}`,
   },
   {

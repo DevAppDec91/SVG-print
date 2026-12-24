@@ -7,7 +7,7 @@ import { materialPicker } from '../core/matpicker.js';
 import { readModelFile, SUPPORTED } from './mesh.js';
 import { autoOrient, arrange, m3mul, rotAxis } from './orient.js';
 import { makeObject, worldParts, objectSize, prepareSlice } from './job.js';
-import { defaultJob, QUALITY, resolveAdhesion, buildCura } from './settings.js';
+import { defaultJob, QUALITY, resolveAdhesion, buildCura, supportRemoval } from './settings.js';
 import { PRINT_EXPERT, autoValues, cleanExpert } from './curaexpert.js';
 import { renderExpertGroups, openGroups } from './expert-ui.js';
 import { canvasOf, knownCanvas, updateCanvas, editTray, applyRead, onCanvasChange, backupsFor } from '../core/canvasstore.js';
@@ -446,6 +446,11 @@ export function initModel3D(ctx) {
       normal: 'Supports droits, sur le plateau et sur la pièce',
       none: 'Aucun support',
     }[st.job.support] || '';
+    $('#m3RemovalRow').hidden = st.job.support === 'none';
+    const rem = supportRemoval(st.job);
+    const forced = Object.keys(st.job.expert || {}).some((k) => /^support_/.test(k));
+    $('#m3RemovalInfo').textContent = `Écart ${String(Math.round(rem.gapMm * 100) / 100).replace('.', ',')} mm (${rem.layers} couche${rem.layers > 1 ? 's' : ''}), toit ${rem.roof} % : ${rem.note}`
+      + (forced ? '. Vos réglages experts des supports restent prioritaires.' : '');
     renderExpert();
   }
 

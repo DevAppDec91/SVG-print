@@ -19,6 +19,22 @@ export const FIRST_LAYER = {
   strong: { label: 'Très écrasée', flow: 118, width: 125 },
 };
 
+// Retrait des supports (réglages automatiques). gap : écart visé sous la pièce (mm, arrondi à un nombre entier de
+// couches comme le fait CuraEngine) ; roof : densité du toit ; flow : débit des supports par rapport au filament ;
+// infill : densité du corps ; xy / xyMin : écart avec les parois. « Équilibré » = réglage unique d'avant ce choix.
+export const SUPPORT_REMOVAL = {
+  veryeasy: { label: 'Très facile', gap: 0.4, roof: 35, flow: 85, infill: 10, xy: 1.2, xyMin: 0.8, note: 'dessous de la pièce plus rugueux' },
+  easy: { label: 'Facile', gap: 0.25, roof: 40, flow: 90, infill: 10, xy: 1, xyMin: 0.7, note: 'dessous légèrement strié' },
+  balanced: { label: 'Équilibré', gap: 0, roof: 60, flow: 100, infill: 15, xy: 0.8, xyMin: 0.5, note: 'tient mieux la pièce, plus dur à retirer' },
+  clean: { label: 'Surface soignée', gap: 0, roof: 85, flow: 100, infill: 15, xy: 0.8, xyMin: 0.5, note: 'dessous le plus lisse, le plus dur à retirer' },
+};
+/** Niveau de retrait appliqué, avec l'écart réel sous la pièce (layers couches vides, gapMm). */
+export function supportRemoval(job) {
+  const r = SUPPORT_REMOVAL[job.supportRemoval] || SUPPORT_REMOVAL.easy;
+  const layers = Math.max(1, Math.round(r.gap / job.layerHeight));
+  return { ...r, layers, gapMm: Math.round(layers * job.layerHeight * 1000) / 1000 };
+}
+
 /** Adhérence réellement appliquée (« automatique » : bordure pour nylon et TPU, jupe sinon) et largeur de bordure. */
 export function resolveAdhesion(job, fils) {
   let type = job.adhesion || 'auto';
@@ -31,6 +47,7 @@ export function defaultJob(printerId) {
     quality: 'strong',
     layerHeight: 0.2, walls: 4, topLayers: 5, bottomLayers: 5, infill: 40, pattern: 'gyroid',
     support: 'tree', // tree | part (posés sur la pièce) | normal | none
+    supportRemoval: 'easy', // veryeasy | easy | balanced | clean (SUPPORT_REMOVAL)
     supportAngle: 50,
     supportBuildplateOnly: false,
     overhangPrintable: false, // élargir la pièce en cône sous les surplombs (« Rendre les surplombs imprimables » de Cura)
@@ -71,6 +88,7 @@ export function buildCura(job, tools, meshes, extra) {
   const FL = FIRST_LAYER[job.firstLayer] || FIRST_LAYER.squish;
   const w0 = LW * FL.width / 100;
   const expert = cleanExpert(job.expert);
+  const rem = supportRemoval(job);
 
   const g = { // réglages communs
     machine_width: P.bed.x, machine_depth: P.bed.y, machine_height: P.bed.z,
@@ -99,14 +117,14 @@ export function buildCura(job, tools, meshes, extra) {
     support_structure: job.support === 'tree' ? 'tree' : 'normal',
     support_type: job.support === 'part' ? 'everywhere' : job.support === 'normal' && job.supportBuildplateOnly ? 'buildplate' : 'everywhere',
     support_angle: job.supportAngle,
-    // Supports faciles à retirer : une couche vide sous la pièce, deux au-dessus de la pièce quand ils s'y posent,
-    // toit d'interface aéré (60 %, lignes), pas de semelle collée sur la pièce, 0,5 mm minimum contre les parois.
-    support_z_distance: h, support_top_distance: h, support_bottom_distance: Math.max(0.3, 2 * h),
-    support_xy_distance: 0.8, support_xy_distance_overhang: 0.5, support_xy_overrides_z: 'z_overrides_xy',
-    support_infill_rate: 15, support_pattern: 'zigzag', support_line_width: 0.42,
+    // Selon le retrait choisi (SUPPORT_REMOVAL) : couches vides sous la pièce, densité du toit d'interface (lignes),
+    // écart avec les parois. Toujours deux couches vides quand un support se pose sur la pièce, sans semelle collée.
+    support_z_distance: rem.gapMm, support_top_distance: rem.gapMm, support_bottom_distance: Math.max(0.3, 2 * h),
+    support_xy_distance: rem.xy, support_xy_distance_overhang: rem.xyMin, support_xy_overrides_z: 'z_overrides_xy',
+    support_infill_rate: rem.infill, support_pattern: 'zigzag', support_line_width: 0.42,
     support_interface_enable: true, support_roof_enable: true, support_bottom_enable: false,
     conical_overhang_enabled: !!job.overhangPrintable, conical_overhang_angle: job.supportAngle,
-    support_interface_height: Math.max(0.6, 3 * h), support_interface_density: 60, support_interface_pattern: 'lines',
+    support_interface_height: Math.max(0.6, 3 * h), support_interface_density: rem.roof, support_interface_pattern: 'lines',
     support_tree_angle: 45, support_tree_branch_diameter: 3, support_tree_branch_distance: 1,
     support_extruder_nr: 0,
     adhesion_type: adhesion, skirt_line_count: 1, skirt_gap: adh.skirtGap, brim_width: brimWidth, brim_outside_only: true,
@@ -138,6 +156,7 @@ export function buildCura(job, tools, meshes, extra) {
       material_standby_temperature: f.nozzle,
       material_flow: Math.round(f.flow * 100),
       material_flow_layer_0: Math.round(f.flow * FL.flow),
+      support_material_flow: Math.round(f.flow * rem.flow), support_interface_material_flow: Math.round(f.flow * rem.flow),
       retraction_enable: true,
       retraction_amount: f.retractLength,
       retraction_speed: f.retractSpeed, retraction_retract_speed: f.retractSpeed, retraction_prime_speed: f.retractSpeed,

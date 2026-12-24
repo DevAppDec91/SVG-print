@@ -95,9 +95,23 @@ function layers(gcode) {
   const roofL = part.L.filter((l) => l.moves.some((m) => m.type === 'SUPPORT-INTERFACE'));
   const roofTop = roofL[roofL.length - 1];
   const dens = len(roofTop, /INTERFACE/) * 0.42 / (30 * 20);
-  check(dens > 0.4 && dens < 0.75, `toit d’interface à ${Math.round(dens * 100)} % (lignes espacées, se décolle)`);
+  check(dens > 0.25 && dens < 0.55, `toit d’interface à ${Math.round(dens * 100)} % (lignes espacées, se décolle)`);
   const slabFirst = part.L.find((l) => l.z > 26 && l.moves.some((m) => /WALL/.test(m.type) && m.x < 138));
   check(slabFirst && Math.abs(slabFirst.z - roofTop.z - 0.4) < 0.01, `une couche vide entre le support (${roofTop.z} mm) et la pièce (${slabFirst && slabFirst.z} mm)`);
+  // Niveaux de retrait : écart sous la pièce, densité du toit et débit réellement appliqués
+  const removal = async (r, layerHeight = 0.2) => {
+    const s = await slice({ support: 'part', supportRemoval: r, layerHeight });
+    const rl = s.L.filter((l) => l.moves.some((m) => m.type === 'SUPPORT-INTERFACE'));
+    const top = rl[rl.length - 1];
+    const first = s.L.find((l) => l.z > 25.9 && l.moves.some((m) => /WALL/.test(m.type) && m.x < 138));
+    return { gap: +(first.z - layerHeight - top.z).toFixed(2), roof: len(top, /INTERFACE/), flow: +/-e0 .*?-s support_interface_material_flow=([\d.]+)/.exec(s.command)[1] };
+  };
+  const RV = await removal('veryeasy'), RE = await removal('easy'), RB = await removal('balanced'), RC = await removal('clean');
+  check(RV.gap === 0.4 && RE.gap === 0.2 && RB.gap === 0.2 && RC.gap === 0.2, `retrait des supports : écart ${RV.gap} mm (très facile), ${RE.gap} mm (autres) en couches de 0,2`);
+  check(RV.roof < RE.roof && RE.roof < RB.roof * 0.75 && RB.roof < RC.roof && RV.flow < RE.flow && RE.flow < RB.flow,
+    `retrait des supports : contact croissant ${[RV, RE, RB, RC].map((x) => Math.round(x.roof)).join(' < ')} mm de lignes, débit ${RV.flow} < ${RE.flow} < ${RB.flow} %`);
+  check((await removal('easy', 0.12)).gap === 0.24, 'retrait facile en couches de 0,12 : deux couches vides (0,24 mm)');
+  check(/ -s support_roof_density=77 /.test((await slice({ support: 'part', supportRemoval: 'veryeasy', expert: { support_roof_density: 77 } })).command), 'réglage expert prioritaire sur le niveau de retrait');
   const lowPart = part.L.filter((l) => l.z < 8).some((l) => l.moves.some((m) => /SUPPORT/.test(m.type)));
   check(!lowPart, 'aucun support sous 8 mm : rien ne descend au plateau');
 

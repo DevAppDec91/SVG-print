@@ -57,13 +57,20 @@ app.whenReady().then(async () => {
     await run(`const s = document.querySelector('[data-j="support"]'); s.value = 'part'; s.dispatchEvent(new Event('change', { bubbles: true }));`);
     const sp = await run(`return { plate: document.querySelector('#m3PlateOnlyRow').hidden, info: document.querySelector('#m3SupInfo').textContent };`);
     check(sp.plate && /partent de la pièce/.test(sp.info), `supports posés sur la pièce : ${sp.info}`);
+    const rm = await run(`const s = document.querySelector('[data-j="supportRemoval"]'); const d = s.value; const i = document.querySelector('#m3RemovalInfo');
+      const set = (v) => { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); return i.textContent; };
+      const a = set('veryeasy'); const stored = Object.values(localStorage).some((x) => x.includes('"supportRemoval":"veryeasy"')); const b = set('easy');
+      const sup = document.querySelector('[data-j="support"]'); const sw = (v) => { sup.value = v; sup.dispatchEvent(new Event('change', { bubbles: true })); return document.querySelector('#m3RemovalRow').hidden; };
+      const h = sw('none'); const v = sw('part'); return { d, a, b, stored, h, v };`);
+    check(rm.d === 'easy' && /0,4 mm \(2 couches\)/.test(rm.a) && /0,2 mm \(1 couche\)/.test(rm.b) && rm.stored && rm.h && !rm.v, `retrait des supports : ${rm.a} | ${rm.b}`);
+    if (outDir) { await run(`document.querySelector('#m3RemovalRow').scrollIntoView({ block: 'center' });`); await wait(300); await shot('retrait.png'); }
     await run(`document.querySelector('#m3Expert').open = true;`);
     await wait(500);
     const groups = await run(`return [...document.querySelectorAll('#m3ExpertFields details.xgroup')].length;`);
     const nf = await run(`return document.querySelectorAll('#m3ExpertFields [data-xk]').length;`);
     check(groups === 11 && nf > 100, `réglages experts : ${groups} catégories, ${nf} réglages`);
     const ph = await run(`return document.querySelector('[data-xk="support_xy_distance"]').placeholder;`);
-    check(/auto : 0,8/.test(ph), `valeur automatique affichée (écart horizontal des supports « ${ph} »)`);
+    check(/auto : 1$/.test(ph), `valeur automatique affichée (écart horizontal des supports « ${ph} »)`);
     await run(`const q = document.querySelector('#m3ExpertQ'); q.value = 'lissage'; q.dispatchEvent(new Event('input'));`);
     const found = await run(`return [...document.querySelectorAll('#m3ExpertFields [data-xk]')].map((e) => e.dataset.xk);`);
     check(found.includes('ironing_enabled') && found.length < 12, `recherche « lissage » : ${found.length} réglages (${found.slice(0, 3).join(', ')}…)`);

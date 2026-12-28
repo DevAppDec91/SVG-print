@@ -4,6 +4,8 @@ const path = require('path');
 const fs = require('fs');
 const dgram = require('dgram');
 
+require('./finder.cjs').register({ app, ipcMain, dialog, BrowserWindow });
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1360, height: 880, minWidth: 380, minHeight: 600,

@@ -83,6 +83,22 @@ ${figN('telephone', 'Sur téléphone, les réglages passent sous la vue')}`,
 ${tip('<b>Haute vitesse ou standard</b> : choisissez « Standard (50 mm/s) » pour un filament classique (non HS). Imprimé aux vitesses HS, un filament standard ne fond pas assez vite : l’extrudeur patine et les couches deviennent creuses ou absentes. Tous ces réglages restent modifiables. Le bouton <i>Rétablir le réglage optimisé</i> (onglet Relief SVG) revient aux valeurs ci-dessus.')}`,
   },
   {
+    id: 'finder', title: 'Rechercher un fichier', parent: 'intro',
+    keywords: ['rechercher', 'recherche', 'trouver', 'ouvrir', 'fichier', 'dossier', 'téléchargements', 'carte SD', 'Gestion', 'accès à tous les fichiers', 'Drive'],
+    html: `
+<p>Les boutons <b>Ouvrir</b> des onglets Vectoriser, Relief SVG et Modèle 3D ouvrent une recherche, reprise de l'appli <i>Gestion</i>. Elle ne montre que les fichiers utilisables dans l'onglet : images, SVG, ou STL / 3MF / OBJ.</p>
+<ul>
+<li><b>Mots</b> : un ou plusieurs, dans n'importe quel ordre, dans le nom ou le dossier. Accents et majuscules sont ignorés : « support cam » trouve « Caméra_support.stl ».</li>
+<li><b>Filtres</b> : format et date. <b>Tri</b> : plus récents, nom (« pièce 2 » avant « pièce 10 »), taille, dossier.</li>
+<li><b>Modèle 3D</b> : toucher plusieurs fichiers puis <b>Ouvrir</b>.</li>
+<li><b>Parcourir (sélecteur du système)</b> : pour un fichier rangé ailleurs, par exemple dans Google Drive ou OneDrive.</li>
+</ul>
+<h4>Android</h4>
+<p>La recherche parcourt le téléphone et la carte SD. À la première utilisation, Android demande l'autorisation <b>Accès à tous les fichiers</b> : l'accorder, puis revenir dans l'appli. SVG2Print ne modifie et ne supprime aucun fichier trouvé. Sans cette autorisation, le sélecteur du système reste utilisable.</p>
+<h4>Windows</h4>
+<p>La recherche parcourt votre dossier utilisateur (Bureau, Documents, Téléchargements…). <b>Ajouter un dossier</b> inclut un autre emplacement, par exemple un second disque ; il est mémorisé.</p>`,
+  },
+  {
     id: 'install', title: 'Installation et mises à jour', parent: 'intro',
     keywords: ['installer', 'APK', 'Windows', 'exe', 'mise à jour', 'SmartScreen', 'GitHub', 'Releases', 'portable'],
     html: `
@@ -289,7 +305,7 @@ ${see('m3-open', 'm3-move', 'm3-orient', 'm3-support', 'm3-filament', 'm3-canvas
     keywords: ['ouvrir', 'STL', '3MF', 'OBJ', 'Bambu Studio', 'OrcaSlicer', 'ElegooSlicer', 'projet', 'pièces', 'unités', 'pouces'],
     html: `
 <ul>
-<li><b>Ouvrir des fichiers 3D</b> (plusieurs à la fois) ou glisser-déposer sur la vue.</li>
+<li><b>Ouvrir des fichiers 3D</b> (plusieurs à la fois, voir <a href="#finder" data-topic="finder">Rechercher un fichier</a>) ou glisser-déposer sur la vue.</li>
 <li>Les projets <b>3MF</b> de Bambu Studio, OrcaSlicer ou ElegooSlicer gardent leurs <b>objets</b>, leurs <b>pièces</b> (assemblages), le <b>filament</b> attribué à chacun et les <b>couleurs</b> des filaments. S'il y a plusieurs filaments, le multicolore CANVAS s'active tout seul (Centauri Carbon).</li>
 <li>La peinture multicolore (pinceau de Bambu/Orca) n'est pas reprise : les couleurs se choisissent par objet ou par pièce.</li>
 <li>Un modèle de moins de 3 mm est signalé : souvent un fichier en pouces → échelle 2540 %.</li>

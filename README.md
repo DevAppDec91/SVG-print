@@ -30,6 +30,10 @@ Projets indépendants : [Fiches 3D](https://github.com/DevAppDec91/SVG-print/rel
 - **docs/SVG2Print-Guide.pdf** : le même contenu en guide A4 (couverture, sommaire paginé, captures d'écran), publié aussi dans Releases.
 - Source unique : `src/help/content.js`. Régénérer captures et PDF : `npm run build`, puis `xvfb-run -a node_modules/electron/dist/electron --no-sandbox docs/make-docs.cjs --shots` et `… --pdf`.
 
+## Recherche de fichiers
+
+Les boutons « Ouvrir » des onglets Vectoriser, Relief SVG et Modèle 3D ouvrent une recherche reprise de l'appli *Gestion* : plusieurs mots dans n'importe quel ordre (nom ou dossier, accents ignorés), filtres par format et par date, tri. Moteur : `src/files/` ; parcours : `FileFinderPlugin.java` (Android, téléphone et carte SD, « Accès à tous les fichiers ») et `electron/finder.cjs` (Windows, dossier de l'utilisateur et dossiers ajoutés).
+
 ## Onglet Modèle 3D
 
 1. **Fichiers** — un ou plusieurs STL / 3MF / OBJ (glisser-déposer possible). Les projets 3MF de Bambu Studio, OrcaSlicer ou ElegooSlicer gardent leurs objets, pièces, filaments et couleurs. Déplacement des objets au doigt ou à la souris, rotation 90°, échelle.

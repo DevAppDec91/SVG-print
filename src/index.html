@@ -28,6 +28,27 @@
   <iframe id="vectorFrame" title="Vectorisation d'image en SVG"></iframe>
 </section>
 
+<dialog id="finderDlg" class="mydlg ffdlg" aria-labelledby="ffTitle">
+  <div class="ffhead"><h3 id="ffTitle">Rechercher un fichier</h3><button type="button" class="ghost" id="ffClose">Fermer</button></div>
+  <input type="search" id="ffQ" placeholder="Mots du nom ou du dossier" aria-label="Mots du nom ou du dossier" autocomplete="off">
+  <div class="fffilters">
+    <span id="ffExtRow"><select id="ffExt" aria-label="Format"></select></span>
+    <select id="ffDate" aria-label="Date"></select>
+    <select id="ffSort" aria-label="Trier par"></select>
+  </div>
+  <div class="ffaccess" id="ffAccess" hidden>
+    <p><b>Accès aux fichiers requis.</b> Pour chercher dans tout le téléphone, autorisez « Accès à tous les fichiers » pour SVG2Print, puis revenez ici. L’appli liste les fichiers utilisables, lit seulement ceux que vous ouvrez et n’en modifie aucun.</p>
+    <button type="button" class="primary" id="ffAllow">Autoriser</button>
+  </div>
+  <p class="hint" role="status"><span id="ffCount"></span> <span id="ffBusy" hidden>Recherche en cours…</span> <span id="ffMsg"></span></p>
+  <ul class="fflist" id="ffList"></ul>
+  <div class="row ffactions">
+    <button type="button" class="primary" id="ffOpen" disabled>Ouvrir</button>
+    <button type="button" class="ghost" id="ffAdd">Ajouter un dossier</button>
+    <button type="button" class="ghost" id="ffSystem">Parcourir (sélecteur du système)</button>
+  </div>
+</dialog>
+
 <dialog id="myPrintersDlg" class="mydlg">
   <form method="dialog">
     <h3>Mes imprimantes</h3>

@@ -11,6 +11,7 @@ import { buildTest } from './core/calibration.js';
 import { canvasOf, backupsFor, applyRead } from './core/canvasstore.js';
 import { MATERIALS, MATERIAL_IDS, materialProfile, materialInfo, flushVolume } from './core/materials.js';
 import { materialPicker } from './core/matpicker.js';
+import { openFinder } from './files/finder.js';
 import { initFilaments } from './core/filaments-ui.js';
 import { initModel3D } from './model3d/ui3d.js';
 import { initHelp } from './help/help.js';
@@ -811,7 +812,15 @@ const toVector = (text) => $('#vectorFrame').contentWindow?.postMessage({ source
 window.addEventListener('message', async (e) => {
   const d = e.data;
   if (!d || d.source !== 'trait-fin' || e.source !== $('#vectorFrame').contentWindow) return;
-  if (d.type === 'save') {
+  if (d.type === 'pick') {
+    const reply = (m) => $('#vectorFrame').contentWindow?.postMessage({ source: 'svg2print', ...m }, '*');
+    openFinder('image', (l) => reply({ type: 'image', file: l[0] }), () => {
+      const i = document.createElement('input');
+      i.type = 'file'; i.accept = 'image/*';
+      i.addEventListener('change', () => { if (i.files[0]) reply({ type: 'image', file: i.files[0] }); });
+      i.click();
+    });
+  } else if (d.type === 'save') {
     try { const m = await saveText(d.name, d.svg, 'image/svg+xml'); if (m) toVector(m); }
     catch (err) { toVector(`Enregistrement impossible : ${err.message}`); }
   } else if (d.type === 'print') {
@@ -825,8 +834,9 @@ window.addEventListener('message', async (e) => {
 
 // ---------------- Démarrage ----------------
 $('#fileInput').addEventListener('change', (e) => openFile(e.target.files[0]));
-$('#openBtn').addEventListener('click', () => $('#fileInput').click());
-$('#openBtn2').addEventListener('click', () => $('#fileInput').click());
+const findSvg = () => openFinder('svg', (l) => openFile(l[0]), () => $('#fileInput').click());
+$('#openBtn').addEventListener('click', findSvg);
+$('#openBtn2').addEventListener('click', findSvg);
 const wrap = $('#canvasWrap');
 wrap.addEventListener('dragover', (e) => e.preventDefault());
 wrap.addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });

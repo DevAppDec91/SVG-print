@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PrinterNetPlugin.class);
+        registerPlugin(FileFinderPlugin.class);
         super.onCreate(savedInstanceState);
         // Android 13+ : sans cette autorisation, aucune alerte (fin d'impression, erreur, prise coupée)
         // ne s'affiche. Demandée dès l'écran principal, d'où partent les impressions.

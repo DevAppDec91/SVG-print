@@ -737,6 +737,8 @@ window.addEventListener("paste", e => { const it = [...(e.clipboardData?.items |
 
 /* ---------- contrôles ---------- */
 $("file").addEventListener("change", e => { loadFile(e.target.files[0]); e.target.value = ""; });
+// Dans l'application : recherche de fichiers commune ; seul, sélecteur du système
+document.querySelector('label[for="file"]').addEventListener("click", e => { if (host){ e.preventDefault(); toHost("pick"); } });
 $("sample").onclick = makeSample;
 document.querySelectorAll('input[name="view"]').forEach(r => r.addEventListener("change", () => stage.dataset.view = r.value));
 $("thr").addEventListener("input", () => { $("auto").checked = false; });
@@ -767,7 +769,12 @@ $("toPrint").onclick = () => {
   if (!current || !host) return;
   toHost("print", {name: (src.name || "trace").replace(/\.[^.]+$/, "") + "-trait", svg: current.svg, mode: params().mode});
 };
-window.addEventListener("message", e => { if (e.data && e.data.source === "svg2print" && e.data.type === "toast") toast(e.data.text); });
+window.addEventListener("message", e => {
+  const d = e.data;
+  if (!d || d.source !== "svg2print" || e.source !== window.parent) return;
+  if (d.type === "toast") toast(d.text);
+  else if (d.type === "image") loadFile(d.file);
+});
 $("copy").onclick = () => {
   if (!current) return;
   const fallback = () => { $("codeBox").open = true; const t = $("code"); t.focus(); t.select(); toast("Code sélectionné : copiez-le avec Ctrl+C ou un appui long."); };

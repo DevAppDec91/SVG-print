@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
     await run(`document.querySelector('[data-view="model"]').click();`);
     await wait(400);
     await shot(win, 'piece.png');
-    ok = nodes > 0 && st.tab === 'print' && st.file.endsWith('.svg') && st.mode === 'stroke' && ready;
+    ok = nodes > 0 && st.tab === 'print' && st.file.endsWith('.svg') && st.mode === 'single' && ready;
   } catch (e) { console.error(e); }
   console.log(ok ? 'RÉSULTAT : OK' : 'RÉSULTAT : ÉCHEC');
   app.exit(ok ? 0 : 1);

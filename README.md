@@ -30,6 +30,11 @@ Projets indépendants : [Fiches 3D](https://github.com/DevAppDec91/SVG-print/rel
 - **docs/SVG2Print-Guide.pdf** : le même contenu en guide A4 (couverture, sommaire paginé, captures d'écran), publié aussi dans Releases.
 - Source unique : `src/help/content.js`. Régénérer captures et PDF : `npm run build`, puis `xvfb-run -a node_modules/electron/dist/electron --no-sandbox docs/make-docs.cjs --shots` et `… --pdf`.
 
+## Trait à passage unique et jointure biseautée
+
+- **Relief SVG** : par défaut, chaque ligne du dessin est tracée en un seul passage de buse, sur une couche (`src/core/single.js`).
+- **Jointure biseautée** (« scarf seam » de Bambu Studio) sur les boucles de Relief SVG et les parois externes des modèles 3D (`src/core/scarf.js`) : départ à 10 % de la hauteur de couche, montée sur 10 mm, recouvrement à débit décroissant.
+
 ## Recherche de fichiers
 
 Les boutons « Ouvrir » des onglets Vectoriser, Relief SVG et Modèle 3D ouvrent une recherche reprise de l'appli *Gestion* : plusieurs mots dans n'importe quel ordre (nom ou dossier, accents ignorés), filtres par format et par date, tri. Moteur : `src/files/` ; parcours : `FileFinderPlugin.java` (Android, téléphone et carte SD, « Accès à tous les fichiers ») et `electron/finder.cjs` (Windows, dossier de l'utilisateur et dossiers ajoutés).

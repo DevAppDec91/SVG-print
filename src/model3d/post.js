@@ -5,6 +5,7 @@
 import { PRINTERS } from '../core/profiles.js';
 import { griffinHeader } from '../core/catalog.js';
 import { fmtTime } from '../core/gcode.js';
+import { scarfOuterWalls } from '../core/scarf.js';
 import { canvasChangeBlock, flushVolume } from '../core/materials.js';
 
 export const START_MARK = ';@@SVG2PRINT_START@@';
@@ -12,14 +13,16 @@ export const END_MARK = ';@@SVG2PRINT_END@@';
 export const LAYERS_MARK = '@@TOTAL_LAYERS@@';
 
 /**
- * raw : G-code CuraEngine ; ctx : { printerId, tools: [{fil, color, slot}], thumbnails, flushMultiplier, name, metadata }
+ * raw : G-code CuraEngine ; ctx : { printerId, tools: [{fil, color, slot}], thumbnails, flushMultiplier, name, metadata, scarf (jointure biseautée) }
  */
 export function postProcess(raw, ctx) {
   const P = PRINTERS[ctx.printerId];
   const tools = ctx.tools;
   const multi = tools.length > 1;
   const filArea = Math.PI * ((P.filament || 1.75) / 2) ** 2;
-  const lines = raw.split('\n');
+  const src = raw.split('\n');
+  const sc = ctx.scarf ? scarfOuterWalls(src) : null;
+  const lines = sc ? sc.lines : src;
   const i0 = lines.findIndex((l) => l.trim() === START_MARK);
   if (i0 < 0) throw new Error('G-code inattendu (marqueur de début absent).');
   // Extrudeur initial choisi par Cura (ligne « Tn » avant le G-code de démarrage)
@@ -198,7 +201,7 @@ export function postProcess(raw, ctx) {
       timeSec: time, layers, maxZ, changes,
       perTool: tools.map((t, k) => ({ slot: t.slot, color: t.color, name: t.fil.name, mm: lenMM[k], g: grams[k] })),
       grams: totalG, filamentMM: totalLen,
-      bounds: { minX, maxX, minY, maxY },
+      bounds: { minX, maxX, minY, maxY }, scarfs: sc ? sc.count : 0,
     },
   };
 }

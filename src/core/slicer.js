@@ -56,7 +56,21 @@ function islands(paths) {
  * t : { mirrorX, mirrorY, rotation (deg), width (mm) | height (mm) | scale (facteur), centerX, centerY }
  * Y du SVG (vers le bas) est inversé pour que la pièce vue de dessus corresponde au dessin.
  */
-export function transformPattern(paths, t) {
+export function transformPattern(paths, t) { return union(place(paths, t)); }
+/** Même transformation pour des lignes [{ pts, closed }] (trait à passage unique). */
+export function transformLines(lines, t) {
+  const p = place(lines.map((l) => l.pts), t);
+  return lines.map((l, i) => ({ pts: p[i], closed: l.closed }));
+}
+/** Surface couverte par les lignes pour une largeur de passage w (mm) : aperçu, plaque, motif en creux. */
+export function linesArea(lines, w) {
+  const co = new CL.ClipperOffset(2, 0.01 * SCALE);
+  for (const l of lines) co.AddPath(l.pts, CL.JoinType.jtRound, l.closed && l.pts.length > 2 ? CL.EndType.etClosedLine : CL.EndType.etOpenRound);
+  const out = new CL.Paths();
+  co.Execute(out, (w / 2) * SCALE);
+  return union(out);
+}
+function place(paths, t) {
   const b = bounds(paths);
   if (!b) return [];
   const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
@@ -79,11 +93,10 @@ export function transformPattern(paths, t) {
   else if (t.height > 0 && h > 0) s = t.height / h;
   const ox = (t.centerX || 0) * SCALE - ((minX + maxX) / 2) * s;
   const oy = (t.centerY || 0) * SCALE - ((minY + maxY) / 2) * s;
-  const out = paths.map((p) => p.map((q) => {
+  return paths.map((p) => p.map((q) => {
     const [x, y] = pre(q.X, q.Y);
     return { X: Math.round(x * s + ox), Y: Math.round(y * s + oy) };
   }));
-  return union(out);
 }
 
 // ---------- Plaque ----------
@@ -283,7 +296,7 @@ export function layerToolpaths(layer, p, startPt) {
     for (const L of ordered) {
       for (const path of L.paths) {
         let pts = rotateLoop(closedLoop(path), cur);
-        moves.push({ type: L.k === 0 ? 'outer' : 'inner', pts });
+        moves.push({ type: L.k === 0 ? 'outer' : 'inner', pts, closed: L.k === 0 });
         cur = pts[pts.length - 1];
       }
     }

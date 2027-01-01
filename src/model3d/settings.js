@@ -53,6 +53,7 @@ export function defaultJob(printerId) {
     overhangPrintable: false, // élargir la pièce en cône sous les surplombs (« Rendre les surplombs imprimables » de Cura)
     expert: {}, // réglages experts façon Cura : { clé Cura: valeur }, vide = automatique
     adhesion: 'auto', // auto | skirt | brim | none
+    scarfSeam: true, // jointure biseautée des parois externes, façon Bambu Studio (core/scarf.js)
     firstLayer: 'squish', // normal | squish | strong
     orientMode: 'strength', // strength | supports
     primeTower: true,

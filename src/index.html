@@ -302,6 +302,7 @@
           <small>Plus de matière et des lignes plus larges : la 1re couche est pressée contre le plateau</small>
         </label>
       </div>
+      <label class="check"><input type="checkbox" data-j="scarfSeam"> Jointure biseautée des parois (façon Bambu Studio) : évite la boursouflure là où la boucle se ferme</label>
     </section>
 
     <section class="step">
@@ -420,13 +421,15 @@
       </div>
       <label class="field">Lecture du dessin
         <select data-g="xf" data-k="mode">
-          <option value="auto">Automatique (remplissages + traits)</option>
-          <option value="stroke">Parcours uniquement (traits)</option>
+          <option value="single">Un seul passage de buse (conseillé)</option>
+          <option value="auto">Remplissages + traits épais</option>
+          <option value="stroke">Traits épais uniquement</option>
           <option value="fill">Formes pleines uniquement</option>
         </select>
+        <small id="modeInfo">Chaque ligne du dessin est tracée une seule fois, de la largeur de la buse. Pour plus de relief, augmentez la hauteur du motif.</small>
       </label>
       <div class="grid2">
-        <label class="field">Largeur des traits (mm)
+        <label class="field" id="strokeWidthField">Largeur des traits (mm)
           <input type="number" step="0.1" min="0" data-g="xf" data-k="strokeWidth">
           <small>0 = largeur du SVG</small>
         </label>
@@ -568,6 +571,7 @@
           <label class="field">Accélération (mm/s²)<input type="number" data-g="print" data-k="accel"></label>
           <label class="field">Accél. 1re couche (mm/s²)<input type="number" data-g="print" data-k="accelFirst"></label>
         </div>
+        <label class="check"><input type="checkbox" data-g="print" data-k="scarfSeam"> Jointure biseautée (façon Bambu Studio)</label>
         <button class="ghost" id="resetPrint">Rétablir les valeurs de l'imprimante</button>
       </details>
     </section>

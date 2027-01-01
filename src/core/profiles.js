@@ -141,8 +141,9 @@ export function defaultPrint(printerId) {
     walls: 2,
     infillOverlap: 15, // %
     infillAngle: 0,
+    scarfSeam: true, // jointure biseautée des boucles (scarf.js)
     plateThickness: 1.0, // mm (0 = motif seul / pochoir en négatif)
-    reliefHeight: 1.0, // mm : hauteur du motif
+    reliefHeight: 0.2, // mm : hauteur du motif (une couche)
     plateMargin: 5,
     plateRadius: 3,
     plateShape: 'rect', // rect | contour | ellipse

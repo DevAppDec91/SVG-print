@@ -230,12 +230,16 @@ ${see('svg-file', 'svg-pattern', 'svg-filament', 'svg-slice')}`,
   },
   {
     id: 'svg-file', title: 'Étape 1 – Fichier', parent: 'svg',
-    keywords: ['ouvrir SVG', 'lecture du dessin', 'traits', 'formes pleines', 'blanc est du vide', 'largeur des traits', 'texte'],
+    keywords: ['ouvrir SVG', 'lecture du dessin', 'un seul passage', 'trait unique', 'épaisseur', 'traits', 'formes pleines', 'blanc est du vide', 'largeur des traits', 'texte'],
     html: `
 <ul>
 <li><b>Ouvrir un SVG</b> ou glisser-déposer le fichier sur le plateau. Les formes pleines, les traits, les transformations, les styles CSS et les unités (mm, cm, in, pt, px) sont pris en compte.</li>
-<li><b>Lecture du dessin</b> : <i>Automatique</i> (remplissages + traits), <i>Parcours uniquement</i> (traits) ou <i>Formes pleines uniquement</i>.</li>
-<li><b>Largeur des traits</b> : 0 = largeur du SVG ; sinon largeur imposée en mm. Les traits plus fins que 0,4 mm sont élargis (signalé en rouge).</li>
+<li><b>Lecture du dessin</b> :
+<ul>
+<li><i>Un seul passage de buse</i> (par défaut) : chaque ligne du dessin est tracée une seule fois, de la largeur de la buse, quelle que soit l'épaisseur du trait dans le SVG. Les formes pleines donnent leur contour. Les lignes en double ne sont pas repassées et le débit baisse aux croisements.</li>
+<li><i>Remplissages + traits épais</i>, <i>Traits épais uniquement</i> ou <i>Formes pleines uniquement</i> : formes remplies à 100 %, avec l'épaisseur du dessin.</li>
+</ul></li>
+<li><b>Largeur des traits</b> (sauf passage unique) : 0 = largeur du SVG ; sinon largeur imposée en mm. Les traits plus fins que 0,4 mm sont élargis (signalé en rouge).</li>
 <li><b>Le blanc est du vide</b> : les zones blanches du dessin ne sont pas imprimées.</li>
 </ul>
 ${tip('Le texte d’un SVG doit être converti en tracés (Inkscape : Chemin › Objet en chemin).')}
@@ -254,7 +258,7 @@ ${warn('Un dessin plus grand que le plateau est réduit automatiquement ; le jou
 <tr><td>Rotation, miroir ↔ ↕, pivoter 90°</td><td>—</td><td>Le miroir sert par exemple aux tampons.</td></tr>
 <tr><td>Agrandir au plateau / Taille d'origine</td><td>—</td><td>Remplit le plateau en gardant les proportions.</td></tr>
 <tr><td>Épaisseur plaque</td><td>1 mm</td><td>0 = motif seul.</td></tr>
-<tr><td>Hauteur du motif</td><td>1 mm</td><td>De 0,2 à 1 mm (raccourcis 0,2 · 0,4 · 0,6 · 0,8 · 1).</td></tr>
+<tr><td>Hauteur du motif</td><td>0,2 mm</td><td>Une seule couche par défaut. De 0,2 à 1 mm (raccourcis 0,2 · 0,4 · 0,6 · 0,8 · 1).</td></tr>
 <tr><td>Forme de plaque</td><td>Rectangle</td><td>Rectangle, suit le contour, ou ovale.</td></tr>
 <tr><td>Marge / rayon des coins</td><td>5 mm / 3 mm</td><td>Bord autour du motif, arrondi des coins.</td></tr>
 </table>`,
@@ -310,6 +314,18 @@ ${see('m3-open', 'm3-move', 'm3-orient', 'm3-support', 'm3-filament', 'm3-canvas
 <li>La peinture multicolore (pinceau de Bambu/Orca) n'est pas reprise : les couleurs se choisissent par objet ou par pièce.</li>
 <li>Un modèle de moins de 3 mm est signalé : souvent un fichier en pouces → échelle 2540 %.</li>
 </ul>`,
+  },
+  {
+    id: 'scarf', title: 'Jointure biseautée', parent: 'm3',
+    keywords: ['jointure', 'couture', 'boursouflure', 'bourrelet', 'biseau', 'scarf', 'seam', 'Bambu Studio', 'chevauchement'],
+    html: `
+<p>Quand une paroi fait le tour de la pièce, la buse finit là où elle a commencé : un petit bourrelet se forme à chaque couche. La <b>jointure biseautée</b> reprend la méthode de Bambu Studio (« scarf seam ») :</p>
+<ul>
+<li>la boucle <b>démarre en biseau</b> : la buse part presque au niveau de la couche du dessous (10 % de la hauteur) et monte sur 10 mm pendant que le débit augmente ;</li>
+<li>à la fin du tour, elle <b>repasse sur ce biseau</b> à pleine hauteur avec un débit qui diminue d'autant. La quantité de matière reste celle d'une ligne normale.</li>
+</ul>
+<p>Elle est activée par défaut pour les parois externes (<i>Modèle 3D › Placement et supports</i>) et pour les boucles de Relief SVG (<i>Réglages d'impression avancés</i>). Les petites boucles ont un biseau plus court. La 1re couche, le mode vase et les impressions de calibration ne sont pas modifiés.</p>
+${tip('S’il reste un léger bourrelet, calibrer l’avance de pression et la rétraction du filament (onglet Calibration) : la jointure en dépend aussi.')}`,
   },
   {
     id: 'm3-move', title: 'Sélectionner, déplacer, pivoter', parent: 'm3',

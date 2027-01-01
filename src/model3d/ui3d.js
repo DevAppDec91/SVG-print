@@ -584,7 +584,7 @@ export function initModel3D(ctx) {
       setBusy('Tranchage (CuraEngine)…');
       const res = await engine.sliceCura({ definition: prep.definition, command: prep.command, files: prep.files, onProgress: (p) => { const f = Math.max(0, Math.min(1, p > 1 ? p / 100 : p)); progress(f * 0.95); $('#m3BusyText').textContent = `Tranchage… ${Math.round(f * 100)} %`; } });
       setBusy('Finalisation…');
-      const post = postProcess(res.gcode, { printerId: printer(), tools: prep.tools, metadata: res.metadata, thumbnails: thumbs, flushMultiplier: st.job.flushMultiplier });
+      const post = postProcess(res.gcode, { printerId: printer(), tools: prep.tools, metadata: res.metadata, thumbnails: thumbs, flushMultiplier: st.job.flushMultiplier, scarf: !calib && st.job.scarfSeam });
       if (calib) post.gcode = calib.test.transform(post.gcode); // températures, débits… du test, couche par couche
       const pv = parsePreview(post.gcode);
       sliced = { gcode: post.gcode, stats: post.stats, tools: prep.tools, preview: pv, printer: printer() };

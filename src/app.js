@@ -1,5 +1,5 @@
 import { parseSVG, bounds, SCALE } from './core/svg.js';
-import { transformPattern, makePlate, clampRelief } from './core/slicer.js';
+import { transformPattern, transformLines, linesArea, makePlate, clampRelief } from './core/slicer.js';
 import { slice as sliceSync, fmtTime } from './core/gcode.js';
 import { PRINTERS, defaultFilament, defaultPrint, printerOptions, printerLabel as modelLabel } from './core/profiles.js';
 import { PROTOCOLS } from './core/catalog.js';
@@ -30,7 +30,8 @@ function freshState() {
   const dp = defaultPrint('cc');
   return {
     printer: 'cc',
-    xf: { mode: 'auto', strokeWidth: 0, whiteIsEmpty: true, rotation: 0, mirrorX: false, mirrorY: false, scale: 1 },
+    xfRev: 2, // 2 : trait à passage unique par défaut
+    xf: { mode: 'single', strokeWidth: 0, whiteIsEmpty: true, rotation: 0, mirrorX: false, mirrorY: false, scale: 1 },
     part: Object.fromEntries(PART_KEYS.map((k) => [k, dp[k]]).concat([['polarity', 'positive']])),
     net: { cc: freshNet('cc'), k1: freshNet('k1') },
     fil: { cc: defaultFilament('cc'), k1: defaultFilament('k1') },
@@ -63,6 +64,8 @@ try {
       net: mergeEach(f.net, saved.net, freshNet), fil: mergeEach(f.fil, saved.fil, (k) => defaultFilament(k)),
       print: mergeEach(f.print, saved.print, (k) => stripPart(defaultPrint(k))),
       canvasSvg: { ...f.canvasSvg, ...saved.canvasSvg } };
+    // Réglages enregistrés avant le trait à passage unique : on y passe une fois, le choix reste ensuite libre
+    if (!(saved.xfRev >= 2)) { state.xf.mode = 'single'; state.part.reliefHeight = f.part.reliefHeight; state.xfRev = 2; }
     for (const k of Object.keys(state.fil)) if (!state.fil[k].material) state.fil[k] = { ...defaultFilament(k), ...state.fil[k], material: 'petg_hs', type: 'PETG' };
   }
 } catch {}
@@ -91,7 +94,7 @@ function credsOf(n) {
   return o;
 }
 let svgText = null, svgName = 'motif', raw = null, baseSize = null;
-let pattern = [], plate = [];
+let pattern = [], plate = [], lines = null; // lines : trait à passage unique
 let sliced = null, view = 'model', zoomPart = true, layerIdx = 0;
 
 const groupObj = (g) => (g === 'xf' ? state.xf : g === 'part' ? state.part : g === 'net' ? state.net[state.printer] : g === 'fil' ? state.fil[state.printer] : state.print[state.printer]);
@@ -121,6 +124,8 @@ function fillForm() {
   renderCredBoxes();
   $$('#polaritySeg button').forEach((b) => b.classList.toggle('on', b.dataset.pol === state.part.polarity));
   $$('#reliefChips button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.relief - state.part.reliefHeight) < 1e-6));
+  $('#strokeWidthField').hidden = state.xf.mode === 'single';
+  $('#modeInfo').hidden = state.xf.mode !== 'single';
   $('#mirrorX').setAttribute('aria-pressed', state.xf.mirrorX);
   $('#mirrorY').setAttribute('aria-pressed', state.xf.mirrorY);
   const P = PRINTERS[state.printer];
@@ -168,9 +173,9 @@ function onField(e) {
     if (el.dataset.k === 'host' && state.credsByIp && state.credsByIp[v]) { Object.assign(obj, state.credsByIp[v]); fillForm(); }
   }
   save();
-  if (el.dataset.g === 'xf' && ['mode', 'strokeWidth', 'whiteIsEmpty'].includes(el.dataset.k)) reparse();
+  if (el.dataset.g === 'xf' && ['mode', 'strokeWidth', 'whiteIsEmpty'].includes(el.dataset.k)) { state.vecMode = false; fillForm(); reparse(); }
   else if (el.dataset.g === 'xf' || el.dataset.g === 'part') { if (el.dataset.k === 'reliefHeight') fillForm(); rebuild(); }
-  else if (el.dataset.g === 'fil' || el.dataset.g === 'print') { invalidate(); if (el.dataset.g === 'fil') fillHintOnly(); }
+  else if (el.dataset.g === 'fil' || el.dataset.g === 'print') { if (el.dataset.k === 'lineWidth' && raw && raw.lines) rebuild(); else invalidate(); if (el.dataset.g === 'fil') fillHintOnly(); }
 }
 function fillHintOnly() {
   const f = state.fil[state.printer], P = PRINTERS[state.printer];
@@ -179,8 +184,10 @@ function fillHintOnly() {
 document.addEventListener('change', onField);
 
 // ---------------- SVG ----------------
-async function openFile(file) {
+async function openFile(file, fromVector) {
   if (!file) return;
+  // Le contour envoyé par Vectoriser se lit en formes pleines ; un fichier ouvert ensuite revient au trait unique
+  if (!fromVector && state.vecMode) { state.xf.mode = 'single'; state.vecMode = false; save(); }
   svgText = await file.text();
   svgName = file.name.replace(/\.svg$/i, '');
   $('#fileName').textContent = file.name;
@@ -201,7 +208,7 @@ function reparse(fit) {
   if (!raw.paths.length) { const li = document.createElement('li'); li.textContent = 'Aucun tracé imprimable trouvé dans ce fichier.'; w.append(li); }
   // Si le dessin est plus grand que le plateau, on le réduit automatiquement
   if (fit) {
-    const b = bounds(raw.paths);
+    const b = bounds(raw.lines ? raw.lines.map((l) => l.pts) : raw.paths);
     if (b) {
       const P = PRINTERS[state.printer];
       const m = 2 * (state.part.plateMargin || 0) + 10;
@@ -213,18 +220,21 @@ function reparse(fit) {
 }
 function rotatedBase() {
   if (!raw || !raw.paths.length) return null;
-  const p = transformPattern(raw.paths, { ...state.xf, scale: 1, centerX: 0, centerY: 0 });
+  const t = { ...state.xf, scale: 1, centerX: 0, centerY: 0 };
+  const p = raw.lines ? transformLines(raw.lines, t).map((l) => l.pts) : transformPattern(raw.paths, t);
   const b = bounds(p);
   return b ? { w: b.w / SCALE, h: b.h / SCALE } : null;
 }
 function rebuild() {
   invalidate();
   $('#emptyHint').hidden = !!raw;
-  if (!raw || !raw.paths.length) { pattern = []; plate = []; draw(); updateSizeInputs(); return; }
+  if (!raw || !raw.paths.length) { pattern = []; plate = []; lines = null; draw(); updateSizeInputs(); return; }
   const P = PRINTERS[state.printer];
   baseSize = rotatedBase();
-  pattern = transformPattern(raw.paths, { ...state.xf, centerX: P.bed.x / 2, centerY: P.bed.y / 2 });
   const pp = printParams();
+  const t = { ...state.xf, centerX: P.bed.x / 2, centerY: P.bed.y / 2 };
+  lines = raw.lines ? transformLines(raw.lines, t) : null;
+  pattern = lines ? linesArea(lines, pp.lineWidth) : transformPattern(raw.paths, t);
   plate = pp.plateThickness > 0 || pp.polarity === 'negative' ? makePlate(pattern, pp) : [];
   updateSizeInputs();
   checkFit();
@@ -269,6 +279,7 @@ $('#lockBtn').addEventListener('click', () => {
 });
 function setSize(kind, val) {
   if (!baseSize || !(val > 0)) return;
+  if ((kind === 'w' && baseSize.w < 0.5) || (kind === 'h' && baseSize.h < 0.5)) { updateSizeInputs(); return; } // trait droit : pas de dimension dans ce sens
   if (kind === 'w') state.xf.scale = val / baseSize.w;
   else if (kind === 'h') state.xf.scale = val / baseSize.h;
   else state.xf.scale = val / 100;
@@ -288,7 +299,8 @@ function stretch(fx, fy) {
   const a = ((state.xf.rotation || 0) * Math.PI) / 180;
   const rot = Math.abs(Math.round(a / (Math.PI / 2))) % 2 === 1;
   const sx = rot ? fy : fx, sy = rot ? fx : fy;
-  raw = { ...raw, paths: raw.paths.map((p) => p.map((q) => ({ X: Math.round(q.X * sx), Y: Math.round(q.Y * sy) }))) };
+  const st = (p) => p.map((q) => ({ X: Math.round(q.X * sx), Y: Math.round(q.Y * sy) }));
+  raw = { ...raw, paths: raw.paths.map(st), lines: raw.lines && raw.lines.map((l) => ({ ...l, pts: st(l.pts) })) };
 }
 $('#wInput').addEventListener('change', (e) => setSize('w', parseFloat(e.target.value)));
 $('#hInput').addEventListener('change', (e) => setSize('h', parseFloat(e.target.value)));
@@ -426,7 +438,7 @@ try { worker = new Worker('worker.js'); } catch { worker = null; }
 function runSlice(payload) {
   return new Promise((resolve, reject) => {
     if (!worker) {
-      try { resolve(sliceSync(payload.pattern, payload.printerId, payload.print, payload.fil, { thumbnails: payload.thumbnails, canvas: payload.canvas })); } catch (e) { reject(e); }
+      try { resolve(sliceSync(payload.pattern, payload.printerId, payload.print, payload.fil, { lines: payload.lines, thumbnails: payload.thumbnails, canvas: payload.canvas })); } catch (e) { reject(e); }
       return;
     }
     worker.onmessage = (e) => {
@@ -447,7 +459,7 @@ async function doSlice() {
   const t0 = performance.now();
   try {
     const thumbs = PRINTERS[state.printer].thumbnails.map(([w, h]) => ({ w, h, base64: thumbnail(w, h) }));
-    sliced = await runSlice({ pattern, printerId: state.printer, print: printParams(), fil: state.fil[state.printer], thumbnails: thumbs, canvas: svgCanvas() });
+    sliced = await runSlice({ pattern, lines, printerId: state.printer, print: printParams(), fil: state.fil[state.printer], thumbnails: thumbs, canvas: svgCanvas() });
     if (sliced.stats.tools && sliced.stats.tools.length > 1) log(`Changement de filament CANVAS au début du motif : emplacement ${sliced.stats.tools[0] + 1} → ${sliced.stats.tools[1] + 1}.`);
     const s = sliced.stats;
     $('#stLayers').textContent = `${s.layers} · ${s.maxZ.toFixed(1)} mm`;
@@ -824,11 +836,12 @@ window.addEventListener('message', async (e) => {
     try { const m = await saveText(d.name, d.svg, 'image/svg+xml'); if (m) toVector(m); }
     catch (err) { toVector(`Enregistrement impossible : ${err.message}`); }
   } else if (d.type === 'print') {
-    // Le tracé central donne des traits : lecture en mode « parcours » pour les imprimer en lignes
-    state.xf.mode = d.mode === 'center' ? 'stroke' : 'auto';
-    await openFile(new File([d.svg], `${d.name}.svg`, { type: 'image/svg+xml' }));
+    // Ligne centrale : un seul passage de buse par trait ; contour : formes pleines
+    state.xf.mode = d.mode === 'center' ? 'single' : 'auto';
+    state.vecMode = d.mode !== 'center';
+    await openFile(new File([d.svg], `${d.name}.svg`, { type: 'image/svg+xml' }), true);
     showTab('print');
-    log(`Dessin vectorisé « ${d.name} » chargé. Ajustez la taille et la largeur des traits.`, 'ok');
+    log(`Dessin vectorisé « ${d.name} » chargé. ${d.mode === 'center' ? 'Chaque trait sera tracé en un seul passage de buse.' : 'Ajustez la taille et la largeur des traits.'}`, 'ok');
   }
 });
 

@@ -255,7 +255,7 @@ export function boolOp(a, b, op) {
 
 /**
  * Analyse un texte SVG.
- * options : { mode: 'auto'|'stroke'|'fill', strokeWidth: mm (0 = largeur du SVG), whiteIsEmpty: bool, tolerance: mm, DOMParser }
+ * options : { mode: 'single'|'auto'|'stroke'|'fill', strokeWidth: mm (0 = largeur du SVG), whiteIsEmpty: bool, tolerance: mm, DOMParser }
  * Retourne { paths: Clipper Paths (µm, Y vers le bas comme le SVG), widthMM, heightMM, warnings }
  */
 export function parseSVG(text, options = {}) {
@@ -289,6 +289,8 @@ export function parseSVG(text, options = {}) {
   for (let i = 0; i < all.length; i++) { const id = all[i].getAttribute('id'); if (id) byId[id] = all[i]; }
 
   let result = [];
+  const inkBoxes = []; // formes pleines colorées déjà vues : un blanc posé dessus est un trou, pas un fond
+  const lines = []; // mode « single » : tracés bruts, parcourus une seule fois par la buse
   const tol = opt.tolerance;
 
   const visit = (el, m, style, depth) => {
@@ -323,6 +325,16 @@ export function parseSVG(text, options = {}) {
 
     const fill = st.fill === undefined ? '#000' : st.fill;
     const stroke = st.stroke;
+    if (opt.mode === 'single') {
+      const inked = [stroke, fill].filter((c) => !isNone(c));
+      const b = bounds(subs.map((s) => toInt(s.pts)));
+      if (opt.whiteIsEmpty && inked.length && inked.every(isWhite)) {
+        if (!inkBoxes.some((i) => i.minX <= b.minX && i.minY <= b.minY && i.maxX >= b.maxX && i.maxY >= b.maxY)) return;
+      } else if (!isNone(fill) && !isWhite(fill)) inkBoxes.push(b);
+      for (const s of subs) if (s.pts.length >= 2) lines.push({ pts: toInt(s.pts), closed: !!s.closed });
+      result.push(...strokeShape(subs, opt.minStroke, 'round', 'round'));
+      return;
+    }
     const hasFill = !isNone(fill) && opt.mode !== 'stroke' && tag !== 'line' && tag !== 'polyline';
     const hasStroke = opt.mode === 'stroke' ? true : !isNone(stroke) && opt.mode !== 'fill';
 
@@ -346,7 +358,7 @@ export function parseSVG(text, options = {}) {
   };
 
   visit(root, base, {}, 0);
-  return { paths: result, warnings: [...warnings], docWidthMM: wmm, docHeightMM: hmm };
+  return { paths: result, lines: opt.mode === 'single' ? lines : null, warnings: [...warnings], docWidthMM: wmm, docHeightMM: hmm };
 }
 
 export function bounds(paths) {

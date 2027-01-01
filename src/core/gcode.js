@@ -3,9 +3,20 @@ import { PRINTERS } from './profiles.js';
 import { griffinHeader } from './catalog.js';
 import { buildLayers, layerToolpaths } from './slicer.js';
 import { canvasChangeBlock } from './materials.js';
+import { scarfLoop } from './scarf.js';
+import { singlePass, singleMoves } from './single.js';
+import { SCALE } from './svg.js';
 
 const f3 = (v) => (Math.round(v * 1000) / 1000).toString();
 const f5 = (v) => (Math.round(v * 100000) / 100000).toString();
+
+/** Arrête une boucle un peu avant son départ : la matière écrasée comble l'écart sans boursouflure. */
+function seamGap(pts, gap) {
+  const a = pts[pts.length - 2], b = pts[pts.length - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (d < gap * 2) return pts;
+  const t = 1 - gap / d;
+  return [...pts.slice(0, -1), [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, b[2] ?? 1]];
+}
 
 export function fmtTime(sec) {
   sec = Math.round(sec);
@@ -17,11 +28,14 @@ export function fmtTime(sec) {
  * pattern : Clipper Paths déjà positionnés sur le plateau (µm)
  * printerId : 'cc' | 'k1'
  * print, fil : réglages (voir profiles.js)
- * opts : { thumbnails: [{w,h,base64}], name, onProgress(fraction) }
+ * opts : { lines: [{ pts, closed }] (trait à passage unique, même repère que pattern), thumbnails: [{w,h,base64}], name, onProgress(fraction) }
  */
 export function slice(pattern, printerId, print, fil0, opts = {}) {
   const P = PRINTERS[printerId];
   const { layers } = buildLayers(pattern, print);
+  // Motif en relief tracé d'un seul passage de buse par ligne (le creux reste une découpe de la plaque)
+  const strokes = opts.lines && print.polarity !== 'negative'
+    ? singlePass(opts.lines.map((l) => ({ pts: l.pts.map((q) => [q.X / SCALE, q.Y / SCALE]), closed: l.closed })), print.lineWidth) : null;
   // CANVAS (Centauri Carbon) : plaque et motif dans deux filaments différents
   const cv = opts.canvas && PRINTERS[printerId].canvas && opts.canvas.reliefFil ? opts.canvas : null;
   const firstKind = layers.length ? layers[0].kind : 'plate';
@@ -58,12 +72,12 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
     time += d / travelSpeed + 0.02;
     pos = [x, y];
   };
-  const extrudeTo = (x, y, h, speed) => {
+  const extrudeTo = (x, y, h, speed, k = 1, toZ = null) => {
     const d = Math.hypot(x - pos[0], y - pos[1]);
     if (d < 0.0005) return;
     const area = (print.lineWidth - h) * h + (Math.PI * h * h) / 4;
-    const de = (d * area * fil.flow) / filArea;
-    emit(`G1 X${f3(x)} Y${f3(y)} E${f5(de)}`);
+    const de = (d * area * fil.flow * k) / filArea;
+    emit(`G1 X${f3(x)} Y${f3(y)}${toZ == null ? '' : ` Z${f3(toZ)}`} E${f5(de)}`);
     if (x < ext.minX) ext.minX = x; if (x > ext.maxX) ext.maxX = x; if (y < ext.minY) ext.minY = y; if (y > ext.maxY) ext.maxY = y;
     totalE += de;
     usedE[curTool] = (usedE[curTool] || 0) + de;
@@ -111,7 +125,7 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
     emit(`G1 Z${f3(z)} F1200`);
     time += 0.3;
 
-    const { moves, end, lost } = layerToolpaths(layer, print, pos);
+    const { moves, end, lost } = strokes && layer.kind === 'relief' ? singleMoves(strokes, pos) : layerToolpaths(layer, print, pos);
     lostIslands += lost;
     const prevLayer = [];
     let lastType = null;
@@ -127,7 +141,18 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
         travel(sx, sy, dist > 1.5);
         emit(`G1 F${Math.round(v * 60)}`);
       }
-      for (let i = 1; i < m.pts.length; i++) extrudeTo(m.pts[i][0], m.pts[i][1], layer.height, v);
+      // Boucle : jointure biseautée, sauf sur le plateau (1re couche), où la fin est seulement écourtée
+      const sc = m.closed && print.scarfSeam !== false && layer.index > 0 ? scarfLoop(m.pts) : null;
+      if (sc) {
+        const at = (zf) => z - layer.height * (1 - zf);
+        emit(`G1 Z${f3(at(sc.start))} F1200`);
+        emit(`G1 F${Math.round(v * 60)}`);
+        let lastZ = sc.start;
+        for (const s of sc.segs) { extrudeTo(s.x, s.y, layer.height, v, s.k * (m.pts[s.src + 1][2] ?? 1), s.zf === lastZ ? null : at(s.zf)); lastZ = s.zf; }
+      } else {
+        const pts = m.closed && print.scarfSeam !== false ? seamGap(m.pts, 0.06) : m.pts;
+        for (let i = 1; i < pts.length; i++) extrudeTo(pts[i][0], pts[i][1], layer.height, v, pts[i][2] ?? 1);
+      }
       prevLayer.push({ t: m.type, pts: m.pts });
     }
     preview.push({ z, kind: layer.kind, moves: prevLayer });

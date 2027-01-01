@@ -1,8 +1,9 @@
 import { slice } from './core/gcode.js';
 self.onmessage = (e) => {
-  const { pattern, printerId, print, fil, thumbnails, canvas } = e.data;
+  const { pattern, lines, printerId, print, fil, thumbnails, canvas } = e.data;
   try {
     const result = slice(pattern, printerId, print, fil, {
+      lines,
       thumbnails,
       canvas,
       onProgress: (v) => self.postMessage({ type: 'progress', value: v }),

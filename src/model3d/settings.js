@@ -65,9 +65,9 @@ export function defaultJob(printerId) {
 const LW = 0.42; // largeur d'extrusion (buse 0,4)
 
 // Vitesse limitée par le débit volumique max du filament et par son plafond éventuel (TPU, nylon)
-function cap(v, fil, h, w = LW) {
-  const area = (w - h) * h + (Math.PI * h * h) / 4;
-  return Math.max(5, Math.round(Math.min(v, fil.maxVolumetric / area, fil.speedCap || Infinity)));
+// CuraEngine dépose largeur × hauteur × débit (flow : 1 = 100 %) : c'est cette section qui compte.
+function cap(v, fil, h, w, flow) {
+  return Math.max(5, Math.floor(Math.min(v, fil.maxVolumetric / (w * h * flow), fil.speedCap || Infinity)));
 }
 
 /**
@@ -87,7 +87,6 @@ export function buildCura(job, tools, meshes, extra) {
   const adhesion = adh.type;
   const brimWidth = adh.brimWidth;
   const FL = FIRST_LAYER[job.firstLayer] || FIRST_LAYER.squish;
-  const w0 = LW * FL.width / 100;
   const expert = cleanExpert(job.expert);
   const rem = supportRemoval(job);
 
@@ -147,6 +146,16 @@ export function buildCura(job, tools, meshes, extra) {
     const f = t.fil;
     const S = f.speeds || {};
     const fullFanLayer = (f.fanFirstLayers || 0) + 1;
+    // Dimensions réelles de chaque type de ligne, réglages experts compris, pour limiter la vitesse au débit du filament
+    const own = { ...g, ...cleanExpert(f.cura), ...expert };
+    const fl = (...keys) => Math.max(...keys.map((k) => own[k] ?? f.flow * 100)) / 100;
+    const hMax = h + (own.adaptive_layer_height_enabled ? own.adaptive_layer_height_variation || 0 : 0);
+    const hInfill = Math.max(hMax, own.infill_sparse_thickness || 0);
+    const wide = Math.max(own.wall_line_width_0, own.wall_line_width_x, own.skin_line_width, own.infill_line_width) * (own.initial_layer_line_width_factor ?? FL.width) / 100;
+    const first = (v) => cap(v, f, own.layer_height_0 ?? h0, wide,
+      // 1re couche : CuraEngine multiplie le débit de la ligne par celui de la 1re couche
+      fl('wall_0_material_flow', 'wall_x_material_flow', 'skin_material_flow', 'infill_material_flow') * (own.material_flow_layer_0 ?? f.flow * FL.flow) / 100);
+    const supFlow = Math.max(f.flow * rem.flow / 100, fl('support_material_flow'));
     return {
       extruder_nr: i,
       material_diameter: P.filament || 1.75,
@@ -166,18 +175,18 @@ export function buildCura(job, tools, meshes, extra) {
       cool_fan_speed: f.fan, cool_fan_speed_min: f.fan, cool_fan_speed_max: Math.max(f.fan, f.fanMax ?? Math.min(100, f.fan + 20)),
       cool_fan_full_layer: fullFanLayer, cool_fan_speed_0: 0,
       // Vitesses du filament (mode expert) sinon celles de l'imprimante ; toujours limitées par le débit max
-      speed_print: cap(S.infill ?? sp.infill, f, h, 0.45),
-      speed_infill: cap(S.infill ?? sp.infill, f, h, 0.45),
-      speed_wall_0: cap(S.outerWall ?? sp.outerWall, f, h),
-      speed_wall_x: cap(S.innerWall ?? sp.innerWall, f, h, 0.45),
-      speed_topbottom: cap(S.topBottom ?? Math.round(sp.outerWall * 0.9), f, h),
-      speed_support: cap(S.support ?? Math.round(sp.infill * 0.7), f, h),
-      speed_support_interface: cap(Math.round((S.outerWall ?? sp.outerWall) * 0.5), f, h),
-      speed_prime_tower: cap(Math.round((S.outerWall ?? sp.outerWall) * 0.6), f, h),
-      speed_layer_0: cap(S.firstLayer ?? sp.firstLayer, f, h0, w0), speed_print_layer_0: cap(S.firstLayer ?? sp.firstLayer, f, h0, w0),
+      speed_print: cap(S.infill ?? sp.infill, f, hInfill, own.infill_line_width, fl('infill_material_flow')),
+      speed_infill: cap(S.infill ?? sp.infill, f, hInfill, own.infill_line_width, fl('infill_material_flow')),
+      speed_wall_0: cap(S.outerWall ?? sp.outerWall, f, hMax, own.wall_line_width_0, fl('wall_material_flow', 'wall_0_material_flow')),
+      speed_wall_x: cap(S.innerWall ?? sp.innerWall, f, hMax, own.wall_line_width_x, fl('wall_material_flow', 'wall_x_material_flow')),
+      speed_topbottom: cap(S.topBottom ?? Math.round(sp.outerWall * 0.9), f, hMax, own.skin_line_width, fl('skin_material_flow')),
+      speed_support: cap(S.support ?? Math.round(sp.infill * 0.7), f, hMax, own.support_line_width, supFlow),
+      speed_support_interface: cap(Math.round((S.outerWall ?? sp.outerWall) * 0.5), f, hMax, own.support_line_width, supFlow),
+      speed_prime_tower: cap(Math.round((S.outerWall ?? sp.outerWall) * 0.6), f, hMax, LW, fl('prime_tower_flow')),
+      speed_layer_0: first(S.firstLayer ?? sp.firstLayer), speed_print_layer_0: first(S.firstLayer ?? sp.firstLayer),
       speed_travel: S.travel ?? (f.speedCap ? Math.min(sp.travel, 250) : sp.travel),
       speed_travel_layer_0: Math.min(150, S.travel ?? 150),
-      skirt_brim_speed: cap(S.firstLayer ?? sp.firstLayer, f, h0, w0),
+      skirt_brim_speed: first(S.firstLayer ?? sp.firstLayer),
       machine_extruder_start_code: '', machine_extruder_end_code: '',
       machine_nozzle_offset_x: 0, machine_nozzle_offset_y: 0,
       ...cleanExpert(f.cura), // réglages experts du filament (onglet Filaments)

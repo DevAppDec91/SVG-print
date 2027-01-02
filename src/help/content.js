@@ -488,7 +488,7 @@ ${fig('m3-couches', 'Aperçu des couches en multicolore : filament 1, filament 2
 <tr><td><b>Personnalisée…</b></td><td>Choisir soi-même la vitesse</td><td>Vitesse saisie ; débit et température calculés</td></tr>
 </table>
 <h4>Comment la vitesse donne le débit</h4>
-<p>Le <b>débit</b> (mm³/s) est la quantité de plastique que la buse doit fondre chaque seconde : <b>vitesse × section de la ligne</b>. Pour une ligne de 0,45 × 0,2 mm (0,081 mm²), 100 mm/s demandent environ <b>8,1 mm³/s</b>.</p>
+<p>Le <b>débit</b> (mm³/s) est la quantité de plastique que la buse doit fondre chaque seconde : <b>vitesse × section de la ligne</b>. Au tranchage, la limite est calculée sur la matière réellement déposée (largeur × hauteur × débit, 1re couche et couches épaisses comprises) : la vitesse baisse d'elle-même si le filament ne peut pas suivre. Pour une ligne de 0,45 × 0,2 mm (0,081 mm²), 100 mm/s demandent environ <b>8,1 mm³/s</b>.</p>
 <ul>
 <li>Plus le débit est élevé, plus la buse doit être chaude : la température est ajustée entre celle du filament standard (à 50 mm/s) et celle du filament HS (à 80 % de son débit max).</li>
 <li>Si la vitesse demande plus que ce que le filament peut fondre (21 mm³/s pour le PLA HS sur la Centauri, 16 pour le PETG HS…), la vitesse est <b>limitée</b> et un avertissement s'affiche.</li>

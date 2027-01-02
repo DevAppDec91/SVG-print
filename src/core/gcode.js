@@ -87,7 +87,7 @@ export function slice(pattern, printerId, print, fil0, opts = {}) {
 
   const speedFor = (type, layer) => {
     const area = (print.lineWidth - layer.height) * layer.height + (Math.PI * layer.height ** 2) / 4;
-    const cap = Math.min(fil.maxVolumetric / area, fil.speedCap || Infinity);
+    const cap = Math.min(fil.maxVolumetric / (area * Math.max(1, fil.flow)), fil.speedCap || Infinity);
     // Vitesses du filament (mode expert) prioritaires sur les réglages d'impression
     const S = fil.speeds || {};
     let v = layer.index === 0 ? (S.firstLayer ?? print.firstLayer) : type === 'outer' ? (S.outerWall ?? print.outerWall) : type === 'inner' ? (S.innerWall ?? print.innerWall) : (S.infill ?? print.infill);

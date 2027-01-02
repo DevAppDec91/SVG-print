@@ -280,8 +280,9 @@ export const TESTS = {
       ['from', 'Débit en bas', 'mm³/s', DEF[fam].maxflow[0]],
       ['to', 'Débit en haut', 'mm³/s', DEF[fam].maxflow[1]],
     ],
-    build({ from, to, bed }) {
+    build({ from, to, bed, fil }) {
       const H = 50, start = 2;
+      const area = 0.45 * 0.2 * (fil?.flow ?? 1); // matière réellement déposée par CuraEngine, comme pour la limite de vitesse
       const pos = cylinder([], 20, 0, H, 64);
       const qAt = (z) => +(+from + ((+to - +from) * Math.max(0, z - start)) / (H - start)).toFixed(2);
       return {
@@ -290,10 +291,10 @@ export const TESTS = {
           infill: 0, walls: 1, topLayers: 0, bottomLayers: 3,
           curaExtra: { magic_spiralize: true, cool_min_layer_time: 0, wall_line_width_0: 0.45, line_width: 0.45 },
         },
-        // Vitesse de chaque trait = débit voulu à cette hauteur ÷ section de la ligne (0,45 × 0,2 mm)
+        // Vitesse de chaque trait = débit voulu à cette hauteur ÷ section déposée (0,45 × 0,2 mm × débit)
         transform: (g) => {
           let f = null;
-          return eachLayer(g, (n, z) => { f = z >= start ? Math.round((qAt(z) / LINE_AREA) * 60) : null; return null; },
+          return eachLayer(g, (n, z) => { f = z >= start ? Math.round((qAt(z) / area) * 60) : null; return null; },
             (l) => {
               if (f == null || !/^G1 /.test(l) || !/ E\d/.test(l) || !/ [XY]-?\d/.test(l)) return l;
               return / F\d/.test(l) ? l.replace(/ F\d+(\.\d+)?/, ` F${f}`) : l.replace(/^G1 /, `G1 F${f} `);
